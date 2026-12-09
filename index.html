@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two of us</title>
+    <meta name="claude:search" content="Four photos of two friends, each rendered as a cloud of soft glowing dots like a gaussian splat. Moving the mouse or dragging tilts the scene a few degrees so the people and background separate in 3D; thumbnails switch between the night, subway, rooftop and stage photos. Dark landing-page hero with a parallax depth effect." />
+    <style>
+      :root { color-scheme: dark; --bg: #07080a; --fg: #ece7df; --muted: #8f8a83; --line: #23252b; }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; overflow-x: clip; }
+      main { max-width: 1200px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) 1.25rem 3rem; }
+      header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+      h1 { font-size: clamp(2.2rem, 6vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; margin: 0 0 0.5rem; }
+      p { color: var(--muted); margin: 0; }
+      .picker { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+      .picker button {
+        appearance: none; border: 1px solid var(--line); background: #111216; color: var(--fg);
+        border-radius: 10px; padding: 4px; cursor: pointer; display: grid; gap: 4px; justify-items: center;
+        font: 500 12px/1.2 system-ui, sans-serif; width: 76px;
+      }
+      .picker img { width: 66px; height: 66px; object-fit: cover; border-radius: 7px; display: block; opacity: 0.6; transition: opacity 0.2s; }
+      .picker span { padding-bottom: 3px; color: var(--muted); }
+      .picker button:hover img, .picker button[aria-pressed='true'] img { opacity: 1; }
+      .picker button[aria-pressed='true'] { border-color: var(--fg); }
+      .picker button[aria-pressed='true'] span { color: var(--fg); }
+      .picker button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+      .stage { display: grid; place-items: center; }
+      splat-portrait { width: min(100%, calc(80vh * var(--splat-aspect))); }
+      splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Two of us.</h1>
+          <p>Move your mouse over the photo, or drag on a phone.</p>
+        </div>
+        <nav class="picker" aria-label="Choose a photo"></nav>
+      </header>
+      <div class="stage"></div>
+    </main>
+    <script type="module" src="/src/splat-portrait.js"></script>
+    <script>
+      {
+        // pivot = depth of the people (from scripts/pack.py), so they hold still while tilting
+        const photos = [
+          { id: 'night', name: 'Night', w: 1200, h: 800, pivot: 0.72, label: 'Two friends at night in front of tall grass, one wearing a green mask.' },
+          { id: 'subway', name: 'Subway', w: 1200, h: 1200, pivot: 0.59, label: 'Two friends on a subway platform, one taking a photo.' },
+          { id: 'rooftop', name: 'Rooftop', w: 800, h: 1200, pivot: 0.8, label: 'Two friends laughing on a rooftop with the city skyline at night, in black and white.' },
+          { id: 'stage', name: 'Stage', w: 800, h: 1200, pivot: 0.34, label: 'Two friends performing on a small stage, one at a synth, one singing.' },
+        ];
+        const nav = document.querySelector('.picker');
+        const stage = document.querySelector('.stage');
+        nav.innerHTML = photos.map((p) =>
+          `<button type="button" data-id="${p.id}" aria-pressed="false"><img src="splat/${p.id}-thumb.webp" alt="" loading="lazy" width="66" height="66"><span>${p.name}</span></button>`).join('');
+
+        function show(id) {
+          const p = photos.find((x) => x.id === id) || photos[0];
+          for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === p.id));
+          const el = document.createElement('splat-portrait');
+          el.setAttribute('src', `splat/${p.id}-photo.webp`);
+          el.setAttribute('depth', `splat/${p.id}-depth.png`);
+          el.setAttribute('bg', `splat/${p.id}-bg.webp`);
+          el.setAttribute('pivot', String(p.pivot));
+          el.setAttribute('label', `${p.label} Move the pointer or drag to tilt the scene in 3D.`);
+          el.style.setProperty('--splat-aspect', `${p.w} / ${p.h}`);
+          stage.replaceChildren(el); // the old one disposes its WebGL context
+        }
+        nav.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (!b) return;
+          if (location.hash.slice(1) !== b.dataset.id) location.hash = b.dataset.id;
+          else show(b.dataset.id);
+        });
+        addEventListener('hashchange', () => show(location.hash.slice(1)));
+        show(location.hash.slice(1));
+      }
+    </script>
+  </body>
+</html>

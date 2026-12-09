@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.venv/
+.models/
+__pycache__/
+# scratch previews
+prep/check*.jpg
+prep/inputs.jpg
+prep/view-*.png
+prep/trellis-*
+prep/segment*.py
+prep/seg_stage.py

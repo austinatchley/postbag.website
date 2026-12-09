@@ -1,0 +1,324 @@
+// three.js side of <splat-portrait>. Loaded lazily by the element.
+//
+// A photo plus a depth map becomes a cloud of soft gaussian dots. Seen from
+// straight on, the cloud reproduces the photo exactly; as the camera tilts a
+// few degrees the dots separate by depth, which reads as a gaussian splat.
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Points, BufferGeometry, BufferAttribute,
+  ShaderMaterial, TextureLoader, Texture, LinearFilter, NoColorSpace, MathUtils,
+} from 'three';
+
+const vertexShader = /* glsl */ `
+  uniform sampler2D uColor;
+  uniform sampler2D uDepth;
+  uniform sampler2D uBgColor;
+  uniform float uBg;          // 1 for the background layer (people painted out)
+  uniform vec2 uPlane;        // world width/height of the photo at z = 0
+  uniform vec2 uCell;         // grid cell size in uv
+  uniform float uCamDist;
+  uniform float uDepthScale;
+  uniform float uPivot;       // depth value that sits at z = 0 (orbit pivot)
+  uniform float uPxPerWorld;  // pixels per world unit at distance 1
+  uniform float uTime;
+  uniform float uProgress;    // 0..1 intro
+  uniform float uShimmer;
+
+  attribute vec2 aUv;
+  attribute vec3 aRand;
+
+  varying vec4 vColor;
+  varying float vPerson;
+
+  void main() {
+    vec2 uv = aUv + (aRand.xy - 0.5) * uCell;              // jitter inside the cell
+    vec4 dm = texture2D(uDepth, uv);
+    float d = mix(dm.r, dm.b, uBg);
+    float person = dm.g * (1.0 - uBg);
+    vec3 col = uBg > 0.5 ? texture2D(uBgColor, uv).rgb : texture2D(uColor, uv).rgb;
+
+    float z = (d - uPivot) * uDepthScale;
+    // Shrink nearer points so the front view matches the photo exactly.
+    float k = (uCamDist - z) / uCamDist;
+    vec3 p = vec3((uv - 0.5) * uPlane * k, z);
+
+    // Intro: dots drift in from behind and settle.
+    float t = clamp(uProgress * 1.7 - aRand.z * 0.7, 0.0, 1.0);
+    t = 1.0 - pow(1.0 - t, 3.0);
+    p = mix(p + vec3((aRand.xy - 0.5) * 0.5, -1.5 - aRand.z), p, t);
+
+    // Gentle shimmer, mostly in the background.
+    float s = uShimmer * mix(0.006, 0.0015, person);
+    p += s * vec3(sin(uTime * 1.3 + aRand.z * 40.0), cos(uTime * 1.1 + aRand.x * 40.0), 0.0);
+
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+
+    float cell = uCell.y * uPlane.y * k;
+    float size = cell * mix(4.2, 3.4, person) * (0.7 + 0.6 * aRand.y);
+    gl_PointSize = size * uPxPerWorld / -mv.z;
+
+    // Fade: the frame edges, and empty dark background.
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    vec2 e = smoothstep(vec2(0.0), vec2(0.1), uv) * smoothstep(vec2(1.0), vec2(0.9), uv);
+    float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e.x * e.y * t;
+    vColor = vec4(col, a);
+    vPerson = person;
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  varying vec4 vColor;
+  varying float vPerson;
+  void main() {
+    vec2 c = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(c, c);
+    if (r2 > 1.0) discard;
+    float a = vColor.a * exp(-r2 * mix(3.0, 3.2, vPerson)) * mix(0.85, 1.0, vPerson);
+    gl_FragColor = vec4(vColor.rgb * a, a);   // premultiplied
+  }
+`;
+
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error(`could not load ${src}`));
+    i.src = src;
+  });
+}
+
+export class SplatScene {
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {{src: string, depth: string, depthScale: number, pivot: number,
+   *          range: number, density: number, reducedMotion: boolean,
+   *          onLoad: (aspect: number) => void, onError: (e: unknown) => void}} opts
+   */
+  constructor(canvas, opts) {
+    this.opts = opts;
+    this.canvas = canvas;
+    this.visible = true;
+    this.pointer = null; // {x, y} in -1..1 while hovering/dragging
+    this.yaw = this.pitch = 0;
+
+    const r = (this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true }));
+    // Soft dots overlap a lot; 1.5x is visually identical to 2x and far cheaper.
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.scene = new Scene();
+    this.camera = new PerspectiveCamera(30, 1, 0.1, 50);
+    this.camDist = 3;
+
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas);
+    this.frame = this.frame.bind(this);
+    this.load();
+  }
+
+  async load() {
+    try {
+      const [color, depthImg, bgColor] = await Promise.all([
+        new TextureLoader().loadAsync(this.opts.src),
+        loadImage(this.opts.depth),
+        this.opts.bg ? new TextureLoader().loadAsync(this.opts.bg) : null,
+      ]);
+      const depthTex = new Texture(depthImg);
+      depthTex.needsUpdate = true;
+      for (const t of [color, depthTex, bgColor]) {
+        if (!t) continue;
+        t.colorSpace = NoColorSpace; // raw values: photo colours as-is, depth as data
+        t.minFilter = t.magFilter = LinearFilter;
+        t.generateMipmaps = false;
+      }
+
+      const aspect = color.image.width / color.image.height;
+      this.aspect = aspect;
+      this.build(color, depthTex, depthImg, bgColor, aspect);
+      this.resize();
+      this.t0 = performance.now();
+      this.raf = requestAnimationFrame(this.frame);
+      this.opts.onLoad(aspect);
+    } catch (e) {
+      this.opts.onError(e);
+    }
+  }
+
+  build(color, depthTex, depthImg, bgColor, aspect) {
+    // Read the depth map on the CPU once: to draw far dots first (the camera
+    // only moves a few degrees, so a fixed back-to-front order stays correct)
+    // and to find where the background layer is needed.
+    const c = document.createElement('canvas');
+    c.width = depthImg.width;
+    c.height = depthImg.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(depthImg, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    const sample = (u, v, ch) => {
+      const x = Math.min(c.width - 1, Math.floor(u * c.width));
+      const y = Math.min(c.height - 1, Math.floor((1 - v) * c.height));
+      return px[(y * c.width + x) * 4 + ch];
+    };
+
+    const fov = MathUtils.degToRad(this.camera.fov);
+    const planeH = 2 * this.camDist * Math.tan(fov / 2) * 1.04;
+    // Shared by both layers (same objects, so updates reach both).
+    const shared = {
+      uColor: { value: color },
+      uDepth: { value: depthTex },
+      uBgColor: { value: bgColor || color },
+      uPlane: { value: [planeH * aspect, planeH] },
+      uCamDist: { value: this.camDist },
+      uDepthScale: { value: this.opts.depthScale },
+      uPivot: { value: this.opts.pivot },
+      uPxPerWorld: { value: 1 },
+      uTime: { value: 0 },
+      uProgress: { value: this.opts.reducedMotion ? 1 : 0 },
+      uShimmer: { value: this.opts.reducedMotion ? 0 : 1 },
+    };
+    this.uniforms = shared;
+    this.layers = [];
+
+    const long = Math.round(MathUtils.clamp(this.opts.density, 80, 600));
+    const grid = (n) => (aspect >= 1 ? [n, Math.round(n / aspect)] : [Math.round(n * aspect), n]);
+
+    // Background layer: coarser, and only around the people, where tilting
+    // opens gaps behind them.
+    if (bgColor) {
+      const [cols, rows] = grid(Math.round(long * 0.5));
+      const need = new Uint8Array(cols * rows);
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++)
+          if (sample((i + 0.5) / cols, (j + 0.5) / rows, 1) > 8) need[j * cols + i] = 1;
+      const grow = Math.ceil(cols * 0.09); // max parallax shift, in cells
+      const tmp = new Uint8Array(need.length);
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) {
+          let v = 0;
+          for (let k = Math.max(0, i - grow); k <= Math.min(cols - 1, i + grow) && !v; k++) v = need[j * cols + k];
+          tmp[j * cols + i] = v;
+        }
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) {
+          let v = 0;
+          for (let k = Math.max(0, j - grow); k <= Math.min(rows - 1, j + grow) && !v; k++) v = tmp[k * cols + i];
+          need[j * cols + i] = v;
+        }
+      this.addLayer(cols, rows, (i, j) => need[j * cols + i], (u, v) => sample(u, v, 2), 1, shared);
+    }
+
+    const [cols, rows] = grid(long);
+    this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
+  }
+
+  addLayer(cols, rows, keep, depthAt, isBg, shared) {
+    const cells = [];
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++)
+        if (keep(i, j)) {
+          const u = (i + 0.5) / cols, v = (j + 0.5) / rows;
+          cells.push([u, v, depthAt(u, v)]);
+        }
+    cells.sort((a, b) => a[2] - b[2]); // far to near
+    const n = cells.length;
+    const uv = new Float32Array(n * 2);
+    const rnd = new Float32Array(n * 3);
+    cells.forEach(([u, v], k) => {
+      uv[k * 2] = u;
+      uv[k * 2 + 1] = v;
+      rnd[k * 3] = Math.random();
+      rnd[k * 3 + 1] = Math.random();
+      rnd[k * 3 + 2] = Math.random();
+    });
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); // unused; keeps three happy
+    geo.setAttribute('aUv', new BufferAttribute(uv, 2));
+    geo.setAttribute('aRand', new BufferAttribute(rnd, 3));
+    const material = new ShaderMaterial({
+      uniforms: { ...shared, uCell: { value: [1 / cols, 1 / rows] }, uBg: { value: isBg } },
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      premultipliedAlpha: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const points = new Points(geo, material);
+    points.frustumCulled = false;
+    points.renderOrder = isBg ? 0 : 1; // background layer first
+    this.scene.add(points);
+    this.layers.push(points);
+    this.points = points;
+  }
+
+  setPointer(p) {
+    this.pointer = p;
+  }
+
+  setVisible(v) {
+    if (v === this.visible) return;
+    this.visible = v;
+    if (v && this.points) this.raf = requestAnimationFrame(this.frame);
+    else cancelAnimationFrame(this.raf);
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    const cam = this.camera;
+    cam.aspect = w / h;
+    // "cover": fill the element whatever its shape
+    const fit = this.aspect ? Math.min(1, cam.aspect / this.aspect) : 1;
+    cam.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(30) / 2) * fit));
+    cam.updateProjectionMatrix();
+    if (this.uniforms) {
+      const dpr = this.renderer.getPixelRatio();
+      this.uniforms.uPxPerWorld.value = (h * dpr) / (2 * Math.tan(MathUtils.degToRad(cam.fov) / 2));
+    }
+  }
+
+  frame(now) {
+    if (!this.visible) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const t = (now - this.t0) / 1000;
+    const u = this.uniforms;
+    u.uTime.value = t;
+    if (u.uProgress.value < 1) u.uProgress.value = Math.min(1, t / 2.2);
+
+    const range = MathUtils.degToRad(this.opts.range);
+    let ty, tp;
+    if (this.pointer) {
+      ty = this.pointer.x * range;
+      tp = -this.pointer.y * range * 0.5;
+    } else if (!this.opts.reducedMotion) {
+      ty = Math.sin(t * 0.35) * range * 0.45;  // idle drift
+      tp = Math.sin(t * 0.23) * range * 0.15;
+    } else ty = tp = 0;
+    const ease = 1 - Math.pow(0.001, 1 / 60 * 1.2); // ~smooth follow
+    this.yaw += (ty - this.yaw) * ease;
+    this.pitch += (tp - this.pitch) * ease;
+
+    const d = this.camDist;
+    this.camera.position.set(
+      d * Math.sin(this.yaw) * Math.cos(this.pitch),
+      d * Math.sin(this.pitch),
+      d * Math.cos(this.yaw) * Math.cos(this.pitch),
+    );
+    this.camera.lookAt(0, 0, 0);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    for (const l of this.layers || []) {
+      l.geometry.dispose();
+      l.material.dispose();
+    }
+    this.uniforms?.uColor.value.dispose();
+    this.uniforms?.uDepth.value.dispose();
+    this.uniforms?.uBgColor.value.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss(); // free the GL context now; browsers cap how many can exist
+  }
+}

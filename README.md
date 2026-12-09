@@ -1,0 +1,48 @@
+# duo-3d: `<splat-portrait>`
+
+A photo rendered as a cloud of soft gaussian dots. It tilts in 3D (±14° by default)
+as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 3D model needed.
+
+## How it works
+1. `scripts/depth.py` estimates depth from the single photo with Depth Anything V2 (small, ONNX, CPU).
+2. `scripts/pack.py` sharpens the depth at the people's outlines using their masks, then writes
+   `public/splat/NAME-photo.webp`, `NAME-depth.png` (R = depth, G = people mask, B = background depth) and
+   `NAME-bg.webp` (the photo with the people painted out, drawn as a second layer behind them so
+   tilting reveals a soft background instead of black gaps). About 200–300 KB per photo.
+3. `src/splat-scene.js` draws one dot per grid cell, about 86k points. Each dot is pushed toward or away
+   from the camera by its depth. Viewed straight on, the dots reproduce the photo exactly. Tilting
+   separates them by depth.
+
+## Run
+    npm install
+    npm run dev          # http://localhost:5173
+    npm run build        # static site in dist/
+
+## Use another photo
+    # needs the Python venv (onnxruntime, numpy, scipy, pillow) and .models/depth_anything_v2_vits_dynamic.onnx
+    python3 -I scripts/depth.py path/to/photo.jpg prep/depth-NAME.png
+    python3 -I scripts/pack.py NAME path/to/photo.jpg prep/depth-NAME.png [mask.png ...]
+    # prints the pivot to use; then add an entry to the `photos` list in index.html
+Masks are optional. They keep the people crisp and stop dots from smearing between them and the background.
+
+## Attributes
+- `src`, `depth`: asset URLs
+- `range`: max tilt in degrees (14)
+- `depth-scale`: strength of the 3D effect (1.5)
+- `pivot`: depth (0–1) that stays still while the rest moves (0.7, about where the people are)
+- `density`: dots along the long edge (360; ×0.7 on small screens)
+- `label`: accessible description
+
+## Weight and performance
+- Page JS: about 8 KB gzipped. three.js (about 134 KB gzipped) loads only when the element is near the viewport.
+- The plain photo shows until WebGL is ready, and stays if WebGL is unavailable.
+- Pixel ratio is capped at 1.5×. Rendering pauses when the element is off-screen.
+- With prefers-reduced-motion, there's no intro, shimmer or idle drift.
+
+## Source files
+- `source/`: the original photos (`original.jpg` = night, `-2` subway, `-3` rooftop, `-4` stage)
+- `prep/mask*-a.png`, `prep/mask*-b.png`: people masks (made with SAM point prompts via `rembg`)
+- `prep/depth-*.png`: raw depth maps from `scripts/depth.py`
+- The depth model itself (`.models/depth_anything_v2_vits_dynamic.onnx`, ~95 MB) is not committed. It comes from
+  https://github.com/fabio-sim/Depth-Anything-ONNX/releases (v2.0.0).
+- Python: `pip install rembg[cpu] onnxruntime opencv-python-headless scipy pillow`
