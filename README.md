@@ -1,4 +1,20 @@
-# duo-3d: `<splat-portrait>`
+# postbag.website
+
+The postbag landing page: one `index.html`, with a splat-portrait hero.
+
+## Editing the page
+All text lives in `index.html` between the `EDIT BELOW` comment and the footer: plain HTML,
+no build knowledge needed. Colours are the CSS variables at the top of the `<style>` block.
+The hero photos are listed in the `photos` array near the bottom of the file.
+
+## Deploying
+Every push to `main` builds and publishes to GitHub Pages (`.github/workflows/deploy.yml`).
+One-time setup: repo Settings → Pages → Source: **GitHub Actions**.
+Custom domain later: add a file `public/CNAME` containing the domain (e.g. `postbag.website`),
+set the domain in Settings → Pages, and point DNS at GitHub Pages. Then make the `og:image` URL in
+`index.html` absolute (`https://your-domain/splat/night-photo.webp`) so link previews show the photo.
+
+# The `<splat-portrait>` component
 
 A photo rendered as a cloud of soft gaussian dots. It tilts in 3D (±14° by default)
 as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 3D model needed.

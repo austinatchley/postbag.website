@@ -3,62 +3,198 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Two of us</title>
-    <meta name="claude:search" content="Four photos of two friends, each rendered as a cloud of soft glowing dots like a gaussian splat. Moving the mouse or dragging tilts the scene a few degrees so the people and background separate in 3D; thumbnails switch between the night, subway, rooftop and stage photos. Dark landing-page hero with a parallax depth effect." />
+    <title>postbag</title>
+    <meta name="description" content="postbag" />
+    <meta name="theme-color" content="#050608" />
+    <meta property="og:title" content="postbag" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="splat/night-photo.webp" />
+    <meta name="claude:search" content="A bare-bones, very dark landing page for postbag, a duo. The hero shows their photos as a cloud of soft glowing dots like a gaussian splat that tilts in 3D on hover or drag, with thumbnails to switch photos; below are short about, links, upcoming and contact sections in black, gray, teal and purple." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='7' fill='%2340d8c4'/%3E%3Ccircle cx='21' cy='16' r='7' fill='%239b87f5' fill-opacity='.85'/%3E%3C/svg%3E" />
     <style>
-      :root { color-scheme: dark; --bg: #07080a; --fg: #ece7df; --muted: #8f8a83; --line: #23252b; }
-      * { box-sizing: border-box; min-width: 0; }
-      body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; overflow-x: clip; }
-      main { max-width: 1200px; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) 1.25rem 3rem; }
-      header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
-      h1 { font-size: clamp(2.2rem, 6vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; margin: 0 0 0.5rem; }
-      p { color: var(--muted); margin: 0; }
-      .picker { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-      .picker button {
-        appearance: none; border: 1px solid var(--line); background: #111216; color: var(--fg);
-        border-radius: 10px; padding: 4px; cursor: pointer; display: grid; gap: 4px; justify-items: center;
-        font: 500 12px/1.2 system-ui, sans-serif; width: 76px;
+      /*
+        VOICE   quiet, nocturnal, a bit mysterious; very few words
+        IDEA    a night photo slowly coming apart into light
+        PICTURE the splat portrait is the whole first screen
+        COLOUR  near-black, cool grays, teal + violet as the only accents
+        TYPE    system sans (no web fonts: instant), one size step per level
+        LAYOUT  one narrow column under a full-width hero; sections are plain lists
+      */
+      :root {
+        color-scheme: dark;
+        --bg: #050608;
+        --panel: #0c0e12;
+        --line: #1b1f26;
+        --ink: #dfe3ea;
+        --muted: #7d8592;
+        --dim: #4a515c;
+        --teal: #40d8c4;
+        --violet: #9b87f5;
+        --blue: #6ea8ff;
       }
-      .picker img { width: 66px; height: 66px; object-fit: cover; border-radius: 7px; display: block; opacity: 0.6; transition: opacity 0.2s; }
-      .picker span { padding-bottom: 3px; color: var(--muted); }
-      .picker button:hover img, .picker button[aria-pressed='true'] img { opacity: 1; }
-      .picker button[aria-pressed='true'] { border-color: var(--fg); }
-      .picker button[aria-pressed='true'] span { color: var(--fg); }
-      .picker button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-      .stage { display: grid; place-items: center; }
-      splat-portrait { width: min(100%, calc(80vh * var(--splat-aspect))); }
+      * { box-sizing: border-box; min-width: 0; }
+      html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      body {
+        margin: 0; background: var(--bg); color: var(--ink);
+        font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased; overflow-x: clip;
+      }
+      a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+      a:hover { color: var(--teal); text-decoration-color: var(--teal); }
+      a:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+
+      /* header */
+      .top {
+        position: sticky; top: 0; z-index: 5;
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        padding: 14px max(5vw, 16px);
+        background: color-mix(in srgb, var(--bg) 82%, transparent);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      }
+      .mark { font-weight: 650; letter-spacing: -0.02em; text-decoration: none; font-size: 18px; }
+      .mark span { color: var(--teal); }
+      nav { display: flex; gap: clamp(12px, 3vw, 28px); font-size: 14px; color: var(--muted); }
+      nav a { text-decoration: none; }
+
+      /* hero */
+      .hero { position: relative; display: grid; justify-items: center; gap: 18px; padding: 8px max(4vw, 12px) 40px; }
+      .hero::before {
+        content: ''; position: absolute; inset: 0 0 20% 0; z-index: -1; pointer-events: none;
+        background:
+          radial-gradient(40% 45% at 35% 45%, color-mix(in srgb, var(--teal) 9%, transparent), transparent 70%),
+          radial-gradient(40% 45% at 65% 55%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 70%);
+      }
+      .stage { width: 100%; display: grid; justify-items: center; }
+      splat-portrait { width: min(100%, calc(74vh * var(--splat-aspect))); }
       splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
+      .pick { display: flex; align-items: center; gap: 10px; }
+      .pick button {
+        appearance: none; padding: 0; border: 1px solid var(--line); background: var(--panel);
+        width: 44px; height: 44px; border-radius: 50%; overflow: hidden; cursor: pointer;
+        transition: border-color .2s, transform .2s;
+      }
+      .pick img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .55; transition: opacity .2s; }
+      .pick button:hover img, .pick button[aria-pressed='true'] img { opacity: 1; }
+      .pick button[aria-pressed='true'] { border-color: var(--teal); }
+      .hint { margin: 0; font-size: 13px; color: var(--dim); }
+
+      /* sections */
+      main { max-width: 680px; margin: 0 auto; padding: 0 max(5vw, 20px); }
+      section { padding: 56px 0; border-top: 1px solid var(--line); }
+      h2 { margin: 0 0 20px; font-size: 14px; font-weight: 600; color: var(--violet); }
+      .lede { margin: 0; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+      .lede + p { color: var(--muted); margin: 16px 0 0; }
+      ul.rows { list-style: none; margin: 0; padding: 0; }
+      .rows li { border-bottom: 1px solid var(--line); }
+      .rows a, .rows .row {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+        padding: 14px 2px; text-decoration: none;
+      }
+      .rows a::after { content: '↗'; color: var(--dim); transition: color .2s, transform .2s; }
+      .rows a:hover::after { color: var(--teal); transform: translate(2px, -2px); }
+      .when { color: var(--blue); white-space: nowrap; font-variant-numeric: tabular-nums; width: 7.5em; flex: none; }
+      .where { flex: 1; }
+      .where small { display: block; color: var(--muted); font-size: 14px; }
+      .empty { color: var(--muted); margin: 0; }
+      .email { font-size: clamp(20px, 3vw, 26px); }
+      footer {
+        max-width: 680px; margin: 0 auto; padding: 32px max(5vw, 20px) 48px;
+        color: var(--dim); font-size: 13px; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+      }
+      @media (max-width: 520px) {
+        .top { padding-block: 10px; }
+        nav { gap: 14px; font-size: 13px; }
+        .rows .row { flex-wrap: wrap; gap: 2px 16px; }
+        .when { width: auto; }
+      }
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <h1>Two of us.</h1>
-          <p>Move your mouse over the photo, or drag on a phone.</p>
-        </div>
-        <nav class="picker" aria-label="Choose a photo"></nav>
-      </header>
+    <header class="top">
+      <a class="mark" href="#">postbag<span>.</span></a>
+      <nav aria-label="Sections">
+        <a href="#about">About</a>
+        <a href="#links">Links</a>
+        <a href="#shows">Shows</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </header>
+
+    <div class="hero">
       <div class="stage"></div>
+      <div class="pick" role="group" aria-label="Choose a photo"></div>
+      <p class="hint">Hover or drag to tilt</p>
+    </div>
+
+    <main>
+      <!-- ============================================================
+           EDIT BELOW. Everything here is plain HTML; the text in each
+           section is a placeholder to replace with your own.
+           ============================================================ -->
+
+      <section id="about">
+        <h2>About</h2>
+        <p class="lede">One or two sentences about who you are and what postbag is.</p>
+        <p>A short second paragraph if you want one, or delete this line.</p>
+      </section>
+
+      <section id="links">
+        <h2>Links</h2>
+        <!-- Add or remove <li> rows. Replace each href. -->
+        <ul class="rows">
+          <li><a href="#">Listen</a></li>
+          <li><a href="#">Instagram</a></li>
+          <li><a href="#">Bandcamp</a></li>
+        </ul>
+      </section>
+
+      <section id="shows">
+        <h2>Shows</h2>
+        <!-- One <li> per show. Delete the list and keep the <p class="empty"> line when there are none. -->
+        <ul class="rows">
+          <li>
+            <div class="row">
+              <span class="when">Jan 17</span>
+              <span class="where">Venue name<small>City</small></span>
+              <a href="#" aria-label="Tickets for Venue name">Tickets</a>
+            </div>
+          </li>
+        </ul>
+        <p class="empty" hidden>Nothing announced right now.</p>
+      </section>
+
+      <section id="contact">
+        <h2>Contact</h2>
+        <!-- Replace both the href and the visible address. -->
+        <a class="email" href="mailto:hello@example.com">hello@example.com</a>
+      </section>
     </main>
+
+    <footer>
+      <span>© <span id="y">2026</span> postbag</span>
+      <a href="#">Back to top</a>
+    </footer>
+
     <script type="module" src="/src/splat-portrait.js"></script>
     <script>
       {
-        // pivot = depth of the people (from scripts/pack.py), so they hold still while tilting
+        // Photos in the hero. To add one, run the scripts (see README) and add a line here.
+        // pivot = the people's depth, printed by scripts/pack.py.
         const photos = [
-          { id: 'night', name: 'Night', w: 1200, h: 800, pivot: 0.72, label: 'Two friends at night in front of tall grass, one wearing a green mask.' },
-          { id: 'subway', name: 'Subway', w: 1200, h: 1200, pivot: 0.59, label: 'Two friends on a subway platform, one taking a photo.' },
-          { id: 'rooftop', name: 'Rooftop', w: 800, h: 1200, pivot: 0.8, label: 'Two friends laughing on a rooftop with the city skyline at night, in black and white.' },
-          { id: 'stage', name: 'Stage', w: 800, h: 1200, pivot: 0.34, label: 'Two friends performing on a small stage, one at a synth, one singing.' },
+          { id: 'night', w: 1200, h: 800, pivot: 0.72, label: 'The two of us at night in front of tall grass, one wearing a green mask.' },
+          { id: 'subway', w: 1200, h: 1200, pivot: 0.59, label: 'The two of us on a subway platform, one taking a photo.' },
+          { id: 'rooftop', w: 800, h: 1200, pivot: 0.8, label: 'The two of us laughing on a rooftop with the city at night, in black and white.' },
+          { id: 'stage', w: 800, h: 1200, pivot: 0.34, label: 'The two of us performing on a small stage, one at a synth, one singing.' },
         ];
-        const nav = document.querySelector('.picker');
+        const pick = document.querySelector('.pick');
         const stage = document.querySelector('.stage');
-        nav.innerHTML = photos.map((p) =>
-          `<button type="button" data-id="${p.id}" aria-pressed="false"><img src="splat/${p.id}-thumb.webp" alt="" loading="lazy" width="66" height="66"><span>${p.name}</span></button>`).join('');
+        pick.innerHTML = photos.map((p) =>
+          `<button type="button" data-id="${p.id}" aria-pressed="false" aria-label="${p.id} photo"><img src="splat/${p.id}-thumb.webp" alt="" width="44" height="44"></button>`).join('');
 
         function show(id) {
           const p = photos.find((x) => x.id === id) || photos[0];
-          for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.id === p.id));
+          for (const b of pick.children) b.setAttribute('aria-pressed', String(b.dataset.id === p.id));
           const el = document.createElement('splat-portrait');
           el.setAttribute('src', `splat/${p.id}-photo.webp`);
           el.setAttribute('depth', `splat/${p.id}-depth.png`);
@@ -66,16 +202,14 @@
           el.setAttribute('pivot', String(p.pivot));
           el.setAttribute('label', `${p.label} Move the pointer or drag to tilt the scene in 3D.`);
           el.style.setProperty('--splat-aspect', `${p.w} / ${p.h}`);
-          stage.replaceChildren(el); // the old one disposes its WebGL context
+          stage.replaceChildren(el); // the old one frees its WebGL context
         }
-        nav.addEventListener('click', (e) => {
+        pick.addEventListener('click', (e) => {
           const b = e.target.closest('button');
-          if (!b) return;
-          if (location.hash.slice(1) !== b.dataset.id) location.hash = b.dataset.id;
-          else show(b.dataset.id);
+          if (b && b.getAttribute('aria-pressed') !== 'true') show(b.dataset.id);
         });
-        addEventListener('hashchange', () => show(location.hash.slice(1)));
-        show(location.hash.slice(1));
+        show(photos[0].id);
+        document.getElementById('y').textContent = new Date().getFullYear();
       }
     </script>
   </body>
