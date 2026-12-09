@@ -5,14 +5,14 @@ The postbag landing page: one `index.html`, with a splat-portrait hero.
 ## Editing the page
 All text lives in `index.html` between the `EDIT BELOW` comment and the footer: plain HTML,
 no build knowledge needed. Colours are the CSS variables at the top of the `<style>` block.
-The hero photos are listed in the `photos` array near the bottom of the file.
+The hero photo is the `<splat-portrait>` element at the top of `<body>`.
 
 ## Deploying
 Every push to `main` builds and publishes to GitHub Pages (`.github/workflows/deploy.yml`).
 One-time setup: repo Settings → Pages → Source: **GitHub Actions**.
 Custom domain later: add a file `public/CNAME` containing the domain (e.g. `postbag.website`),
 set the domain in Settings → Pages, and point DNS at GitHub Pages. Then make the `og:image` URL in
-`index.html` absolute (`https://your-domain/splat/night-photo.webp`) so link previews show the photo.
+`index.html` absolute (`https://your-domain/splat/stage-photo.webp`) so link previews show the photo.
 
 # The `<splat-portrait>` component
 
@@ -38,7 +38,7 @@ as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 
     # needs the Python venv (onnxruntime, numpy, scipy, pillow) and .models/depth_anything_v2_vits_dynamic.onnx
     python3 -I scripts/depth.py path/to/photo.jpg prep/depth-NAME.png
     python3 -I scripts/pack.py NAME path/to/photo.jpg prep/depth-NAME.png [mask.png ...]
-    # prints the pivot to use; then add an entry to the `photos` list in index.html
+    # prints the pivot to use; then point the `<splat-portrait>` in index.html at it
 Masks are optional. They keep the people crisp and stop dots from smearing between them and the background.
 
 ## Attributes
