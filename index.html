@@ -89,6 +89,11 @@
       .where { flex: 1; }
       .where small { display: block; color: var(--muted); font-size: 14px; }
       .empty { color: var(--muted); margin: 0; }
+      .rows a.rel { justify-content: flex-start; align-items: center; gap: 14px; }
+      .rows a.rel::after { margin-left: auto; }
+      .rel img { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; flex: none; background: var(--panel); }
+      .rel span { font-size: 17px; }
+      .rel small { display: block; color: var(--muted); font-size: 14px; }
       .bc-follow { display: block; width: 100%; height: 50px; border: 0; margin-top: 20px; overflow: hidden; }
       .email { font-size: clamp(20px, 3vw, 26px); }
       footer {
@@ -188,7 +193,8 @@
 
       @media (max-width: 520px) {
         .top { padding-block: 10px; }
-        nav { gap: 14px; font-size: 13px; }
+        nav { gap: 9px; font-size: 12.5px; }
+        .mark { font-size: 16px; }
         .rows .row { flex-wrap: wrap; gap: 2px 16px; }
         .when { width: auto; }
       }
@@ -199,6 +205,7 @@
       <a class="mark" href="#">postbag<span>.</span></a>
       <nav aria-label="Sections">
         <a href="#about">About</a>
+        <a href="#music">Music</a>
         <a href="#links">Links</a>
         <a href="#shows">Shows</a>
         <a href="#press">Press</a>
@@ -242,6 +249,20 @@
         </div>
       </section>
 
+      <section id="music">
+        <h2>Music</h2>
+        <!-- One <li> per release. Covers live in public/music/ (112×112 webp). -->
+        <ul class="rows">
+          <li><a class="rel" href="https://distrokid.com/hyperfollow/postbag/gelato"><img src="music/gelato.webp" alt="" width="56" height="56" loading="lazy"><span>gelato<small>Single, 2026</small></span></a></li>
+          <li><a class="rel" href="https://youtu.be/0cv5-zZvD-M"><img src="music/live.webp" alt="" width="56" height="56" loading="lazy"><span>live @ [the] p[art]y vol. 5<small>Live session, Williamsburg, 2026</small></span></a></li>
+          <li><a class="rel" href="https://open.spotify.com/album/7u6Z2tEi9UuUWjbSvRFWA1"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>SWORDSEER<small>EP, 2025</small></span></a></li>
+          <li><a class="rel" href="https://music.apple.com/us/album/ganga-feat-shuga-slim-muunji-os-10/1839316037?i=1839316311"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>ganga feat. Shuga Slim<small>From SWORDSEER, 2025</small></span></a></li>
+          <li><a class="rel" href="https://music.apple.com/us/album/lighter-feat-muunji-os-10/1839316037?i=1839316039"><img src="music/lighter.webp" alt="" width="56" height="56" loading="lazy"><span>lighter<small>From SWORDSEER, 2025</small></span></a></li>
+          <li><a class="rel" href="https://open.spotify.com/album/0uQUYPtIiOXklg9SKNzJRH"><img src="music/dusty.webp" alt="" width="56" height="56" loading="lazy"><span>DUSTY<small>Mixtape</small></span></a></li>
+          <li><a class="rel" href="https://open.spotify.com/album/70yNrqM5sd3tXVzZH0ScrU"><img src="music/arboretum.webp" alt="" width="56" height="56" loading="lazy"><span>ARBORETUM<small>Mixtape</small></span></a></li>
+        </ul>
+      </section>
+
       <section id="links">
         <h2>Links</h2>
         <!-- Add or remove <li> rows. Replace each href. -->
@@ -261,15 +282,15 @@
 
       <section id="shows">
         <h2>Shows</h2>
-        <!-- One <li> per show. Delete the list and keep the <p class="empty"> line when there are none. -->
+        <!-- Newest first. Add a ticket link inside a row with <a href="...">Tickets</a> after the venue. -->
         <ul class="rows">
-          <li>
-            <div class="row">
-              <span class="when">Jan 17</span>
-              <span class="where">Venue name<small>City</small></span>
-              <a href="#" aria-label="Tickets for Venue name">Tickets</a>
-            </div>
-          </li>
+          <li><div class="row"><span class="when">Oct 10, 2026</span><span class="where">[the] p[art]y vol. 5<small>Rooftop, Williamsburg</small></span></div></li>
+          <li><div class="row"><span class="when">Jul 25, 2026</span><span class="where">[the] p[art]y vol. 4<small>New York</small></span></div></li>
+          <li><div class="row"><span class="when">May 16, 2026</span><span class="where">Elysium Release<small>Box of Moonlight, Brooklyn</small></span></div></li>
+          <li><div class="row"><span class="when">Apr 18, 2026</span><span class="where">[the] p[art]y vol. 1<small>Lower East Side</small></span></div></li>
+          <li><div class="row"><span class="when">Mar 21, 2026</span><span class="where">The Delancey<small>168 Delancey St</small></span></div></li>
+          <li><div class="row"><span class="when">Dec 2025</span><span class="where">Arlene’s Grocery<small>95 Stanton St</small></span></div></li>
+          <li><div class="row"><span class="when">Oct 4, 2025</span><span class="where">Arrambam Records artists showcase<small>Eris Evolution, Brooklyn</small></span></div></li>
         </ul>
         <p class="empty" hidden>Nothing announced right now.</p>
       </section>
@@ -367,9 +388,8 @@
 
       <section id="contact">
         <h2>Contact</h2>
-        <!-- Replace both the href and the visible address. -->
-        <a class="email" href="mailto:hello@example.com">hello@example.com</a>
-        <p class="sub" style="margin-top:12px">Booking, press and everything else.</p>
+        <a class="email" href="mailto:postbagproductions@gmail.com">postbagproductions@gmail.com</a>
+        <p class="sub" style="margin-top:12px">Booking, press and everything else. Based in Brooklyn, New York.</p>
       </section>
     </main>
 
