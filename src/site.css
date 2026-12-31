@@ -64,11 +64,11 @@ nav a { text-decoration: none; }
 .hero { position: relative; display: grid; justify-items: center; padding: 20px max(4vw, 12px) 28px; overflow: clip visible; }
 .hero { isolation: isolate; background: var(--bg); }
 .stage { width: 100%; display: grid; justify-items: center; position: relative; z-index: 1; }
-splat-portrait { width: min(100%, calc(86vh * var(--splat-aspect))); }
+splat-portrait { width: min(100%, calc(74vh * var(--splat-aspect))); }
 splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
 .bigmark {
   margin: -0.42em 0 0.09em; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
-  font-size: min(23vw, 300px); color: var(--ink); mix-blend-mode: difference;
+  font-size: min(18vw, 190px); color: var(--ink); mix-blend-mode: difference;
 }
 .tagline { margin: 18px 0 0; max-width: 40ch; text-align: center; font-size: 15px; text-wrap: balance; color: var(--muted); }
 .tagline b { display: block; margin-bottom: 6px; font: italic 800 clamp(26px, 3.4vw, 34px)/1.05 var(--serif); color: var(--ink); }
