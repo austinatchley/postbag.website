@@ -12,13 +12,16 @@
 //   mist        drifting ground fog between the layers
 //   shafts      light falling from the eclipse through the haze
 //   embers      gold sparks rising; ash drifting down
+//   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
 //   crowd       a pit of orcs in front of the stage, backlit, torches up, bouncing
 import {
-  Mesh, Points, SphereGeometry, PlaneGeometry,
+  Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
   BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, ShaderMaterial, BackSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
+// The land lies lower: the duo stands on a raised stone stage, the crowd in a pit before it.
+const LAND = GROUND - 0.42;
 
 // Where the eclipse sits: up and a little left, behind the stage.
 const SUN = new Vector3(-0.08, 0.2, -1).normalize();
@@ -86,7 +89,8 @@ export function buildWorld(scene, shared) {
     uPxPerWorld: shared.uPxPerWorld,
     uFog: { value: [0.055, 0.05, 0.1] },
     uSunDir: { value: SUN.toArray() },
-    uGround: { value: GROUND },
+    uGround: { value: LAND },
+    uStage: { value: GROUND },
   };
   const add = (obj, order) => {
     obj.renderOrder = order;
@@ -167,7 +171,7 @@ export function buildWorld(scene, shared) {
           gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.045), 1.0);
         }`,
     })), order);
-    m.position.set(0, GROUND + 5, z);
+    m.position.set(0, LAND + 5, z);
   };
   ridge(-26, 2.0, 0.0, 1.7, -15);
   ridge(-15, 7.0, 0.0, 1.05, -14);
@@ -189,7 +193,7 @@ export function buildWorld(scene, shared) {
       }`,
   }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, GROUND, -30);
+  ground.position.set(0, LAND, -30);
   add(ground, -12);
 
   // ---------- rock spires: crooked, eroded silhouettes scattered behind the stage
@@ -242,7 +246,7 @@ export function buildWorld(scene, shared) {
   rocks.sort((a, b) => a.z - b.z);
   for (const r of rocks) {
     const m = add(new Mesh(new PlaneGeometry(r.w, r.h), rockMat(r.seed, r.lean, 0.42)), -10);
-    m.position.set(r.x, GROUND + r.h / 2 - 0.05, r.z);
+    m.position.set(r.x, LAND + r.h / 2 - 0.05, r.z);
   }
 
   // ---------- drifting ground mist, in sheets between the layers
@@ -263,7 +267,7 @@ export function buildWorld(scene, shared) {
           gl_FragColor = vec4(c * a, a);
         }`,
     })), -9);
-    m.position.set(0, GROUND + 0.85, z);
+    m.position.set(0, LAND + 0.85, z);
   }
 
   // ---------- embers rising
@@ -356,6 +360,121 @@ export function buildWorld(scene, shared) {
         gl_FragColor = vec4(vec3(0.7, 0.74, 0.85) * a, a);
       }`,
   })), -6);
+
+  // ---------- the stage: a raised stone dais under the duo
+  const SW = 2.9, SD = 1.7, SH = GROUND - LAND + 0.02, SZ = -0.4;
+  const stage = add(new Mesh(new BoxGeometry(SW, SH, SD), new ShaderMaterial({
+    uniforms: { ...u, uCenter: { value: [0, SZ + 0.05] } },
+    vertexShader: worldVertex,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform float uTime, uShimmer, uStage;
+      uniform vec2 uCenter;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      void main() {
+        float tm = uTime * uShimmer;
+        vec3 n = normalize(vNormal);
+        vec3 gold = vec3(0.95, 0.66, 0.28);
+        vec3 c;
+        if (n.y > 0.5) {
+          // top: worn flagstones, a rune circle glowing under the duo, light pooling in the middle
+          vec2 p = vWorld.xz - uCenter;
+          float g = fbm(vWorld.xz * 5.0);
+          vec2 cell = abs(fract(vWorld.xz * vec2(2.2, 2.6) + vec2(floor(vWorld.z * 2.6) * 0.5, 0.0)) - 0.5);
+          float seam = smoothstep(0.47, 0.5, max(cell.x, cell.y));
+          c = vec3(0.045, 0.043, 0.055) * (0.6 + 0.7 * g) - 0.02 * seam;
+          vec2 q = p * vec2(1.0, 1.9);                         // the circle, foreshortened to the stage
+          float r = length(q), ang = atan(q.y, q.x);
+          float pulse = 0.7 + 0.3 * sin(tm * 2.6);
+          float ring = exp(-pow((r - 1.0) / 0.012, 2.0)) + exp(-pow((r - 0.86) / 0.008, 2.0)) * 0.7;
+          float seg = floor(ang * 24.0 / 6.2832);
+          float glyph = step(0.35, hash1(seg * 3.7)) * smoothstep(0.02, 0.0, abs(r - 0.93) - 0.03)
+                      * step(0.25, fract(ang * 24.0 / 6.2832)) * step(fract(ang * 24.0 / 6.2832), 0.75)
+                      * step(0.5, hash2(vec2(seg, floor((r - 0.9) * 60.0))));
+          float star = smoothstep(0.008, 0.0, abs(abs(cos(ang * 2.5 + tm * 0.05)) * r - 0.5) - 0.002) * step(r, 0.86);
+          c += gold * (ring * 1.8 + glyph * 1.2 + star * 0.5) * pulse;
+          c += gold * exp(-r * 1.8) * 0.18;
+        } else {
+          // sides: rough blocks, a carved band of runes, a lit lip along the top
+          float g = fbm(vWorld.xy * 7.0 + vWorld.z * 3.0);
+          float along = abs(n.x) > 0.5 ? vWorld.z : vWorld.x;
+          float blocks = smoothstep(0.46, 0.5, abs(fract(along * 2.4 + step(uStage - 0.2, vWorld.y) * 0.5) - 0.5))
+                       + smoothstep(0.01, 0.0, abs(vWorld.y - (uStage - 0.2)));
+          c = vec3(0.03, 0.03, 0.04) * (0.55 + 0.7 * g) - 0.012 * blocks;
+          float band = smoothstep(0.035, 0.025, abs(vWorld.y - (uStage - 0.1)));
+          float rune = step(0.45, hash2(floor(vec2(along * 18.0, vWorld.y * 40.0))));
+          c += gold * band * rune * (0.25 + 0.15 * sin(tm * 2.6 + along * 3.0));
+          c += gold * smoothstep(0.025, 0.0, uStage - vWorld.y) * 0.6;
+          c *= 0.5 + 0.5 * smoothstep(uStage - 0.45, uStage, vWorld.y);
+        }
+        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.05), 1.0);
+      }`,
+  })), -5);
+  stage.position.set(0, GROUND - SH / 2 + 0.003, SZ);
+
+  // braziers on the front corners: iron bowls on posts, fire and sparks
+  const bx = SW / 2 - 0.3, bz = SZ - SD / 2 + 0.3, bowlY = GROUND + 0.62;
+  const iron = new ShaderMaterial({
+    uniforms: u, vertexShader: worldVertex,
+    fragmentShader: fog + /* glsl */ `
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      void main() {
+        vec3 n = normalize(vNormal);
+        vec3 c = vec3(0.02, 0.018, 0.02) + vec3(1.0, 0.5, 0.18) * max(n.y, 0.0) * 0.4 + vec3(0.6, 0.35, 0.15) * pow(1.0 - abs(n.z), 3.0) * 0.25;
+        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.05), 1.0);
+      }`,
+  });
+  for (const sx of [-1, 1]) {
+    const post = add(new Mesh(new CylinderGeometry(0.025, 0.045, 0.62, 8), iron), -4);
+    post.position.set(sx * bx, GROUND + 0.31, bz);
+    const bowl = add(new Mesh(new CylinderGeometry(0.11, 0.05, 0.07, 12), iron), -4);
+    bowl.position.set(sx * bx, bowlY, bz);
+  }
+  // fire: billboarded tongues of flame and sparks, from both bowls
+  const fN = 260;
+  const fSeed = new Float32Array(fN * 4);
+  for (let i = 0; i < fN * 4; i++) fSeed[i] = rnd();
+  const fg = new BufferGeometry();
+  fg.setAttribute('position', new BufferAttribute(new Float32Array(fN * 3), 3));
+  fg.setAttribute('aSeed', new BufferAttribute(fSeed, 4));
+  add(new Points(fg, new ShaderMaterial({
+    uniforms: { ...u, uBowl: { value: [bx, bowlY + 0.03, bz] } },
+    transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    vertexShader: /* glsl */ `
+      uniform float uTime, uShimmer, uPxPerWorld;
+      uniform vec3 uBowl;
+      attribute vec4 aSeed;
+      varying float vA;
+      varying float vHeat;
+      varying float vSpark;
+      void main() {
+        float spark = step(0.75, aSeed.w);
+        float life = fract(uTime * max(uShimmer, 0.0001) * mix(1.4, 0.45, spark) + aSeed.y);
+        if (uShimmer == 0.0) life = aSeed.y;
+        vec3 base = uBowl * vec3(aSeed.x < 0.5 ? -1.0 : 1.0, 1.0, 1.0);
+        float ang = aSeed.z * 6.2832;
+        vec3 p = base + vec3(cos(ang), 0.0, sin(ang)) * 0.07 * (1.0 - life) * (0.4 + aSeed.y);
+        p.y += life * mix(0.3, 1.1, spark);
+        p.x += sin(life * 9.0 + aSeed.z * 20.0) * mix(0.02, 0.12, spark) * life;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = mix(0.13 * (1.0 - life * 0.7), 0.014, spark) * uPxPerWorld / -mv.z;
+        vA = smoothstep(0.0, 0.08, life) * (1.0 - life) * mix(0.55, 1.0, spark);
+        vHeat = 1.0 - life;
+        vSpark = spark;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vA;
+      varying float vHeat;
+      varying float vSpark;
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float a = exp(-dot(c, c) * mix(2.5, 4.0, vSpark)) * vA;
+        vec3 col = mix(vec3(0.9, 0.25, 0.05), vec3(1.0, 0.85, 0.5), vHeat * vHeat);
+        gl_FragColor = vec4(col * a, a);
+      }`,
+  })), 3);
 
   // ---------- the crowd: orcs in a pit in front of the stage, seen from behind.
   // Each is one quad; its fragment shader draws the silhouette (head, ears, horns,
@@ -491,7 +610,8 @@ export function buildWorld(scene, shared) {
           q.x += sin(q.y * 20.0 - tm * 12.0) * 0.012 * (q.y + 0.07) * 8.0;
           float flame = smoothstep(0.0, -0.02, length(q * vec2(1.6, 0.8 - 0.3 * fl)) - 0.06);
           emit = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.9, 0.6), smoothstep(0.03, 0.0, length(q + vec2(0.0, 0.03)))) * flame * 1.6;
-          float glow = exp(-length(p - tp) * 9.0) * (0.55 + 0.25 * fl);
+          float glow = exp(-length(p - tp) * 9.0) * (0.55 + 0.25 * fl)
+                     * smoothstep(0.5, 0.3, abs(vP.x)) * smoothstep(1.35, 1.1, vP.y);   // nothing at the quad's edge
           emit += vec3(1.0, 0.55, 0.2) * glow * 0.5;
           ea = max(flame, glow * 0.5);
         }

@@ -37,6 +37,7 @@ On the home page the portrait has `world fill=".hero"`: only the people and thei
 (the people mask in the depth map, plus anything near the camera), standing in a procedural dark
 fantasy world that covers the whole hero: an eclipsed sun with a gold corona and lightning in the
 clouds, jagged ridges and crooked rock spires, light shafts, ground mist, rising embers, falling ash,
+a raised stone stage with a glowing rune circle and two fire braziers,
 and a crowd of orcs in a pit in front of the stage, backlit, torches up, bouncing on the beat. It lives in `src/splat-world.js`
 and is all shaders and simple geometry, so there is nothing extra to download. It sits in the same
 3D scene as the dots, so tilting moves the layers against each other. Remove `world` to go back to
