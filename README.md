@@ -12,6 +12,7 @@ Every push to `main` builds and publishes to GitHub Pages (`.github/workflows/de
 One-time setup: repo Settings → Pages → Source: **GitHub Actions**.
 The site's public address lives in `.env` (`VITE_SITE_URL`); the build fills it into the absolute
 `og:url`, `og:image` and canonical links in `index.html`, so link previews show the photo.
+The preview image is `public/og.jpg` (1200×630).
 It currently points at the GitHub Pages address.
 
 Custom domain later:
