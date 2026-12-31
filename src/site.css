@@ -225,6 +225,9 @@ body::after {
   .when { width: auto; }
 }
 
+/* text in the hero sits above the world canvas, and stays clickable */
+.hero .tagline, .hero .now { position: relative; z-index: 2; }
+
 /* home: the current release, right under the hero tagline */
 .now { display: inline-flex; align-items: center; gap: 14px; margin: 22px 0 0; padding: 8px 18px 8px 8px; border: 1px solid var(--line);
   text-decoration: none; color: var(--ink); background: color-mix(in srgb, var(--bg) 70%, transparent); transition: border-color .15s, box-shadow .15s, transform .15s; }
