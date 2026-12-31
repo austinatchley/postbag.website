@@ -130,7 +130,6 @@
       .when { color: var(--teal); white-space: nowrap; font-variant-numeric: tabular-nums; width: 9.5em; flex: none; font-size: 14px; }
       .where { flex: 1; font-size: 15px; }
       .where small { display: block; color: var(--muted); font-size: 13px; }
-      .empty { color: var(--muted); margin: 0; }
       .rows a.rel { justify-content: flex-start; align-items: center; gap: 16px; }
       .rows a.rel::after { margin-left: auto; }
       .rel img { width: 60px; height: 60px; object-fit: cover; flex: none; background: var(--panel); filter: contrast(1.15) saturate(1.25); transition: box-shadow .15s, transform .15s; }
@@ -150,6 +149,7 @@
       .sound p { margin: 18px 0 0; }
       .sound .lede + p + p { color: var(--muted); }
       .ref { margin: 32px 0 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--gold); font: italic 600 24px/1.25 var(--serif); color: var(--ink); }
+      .ref small { display: block; margin-top: 10px; font: 13px/1.6 var(--mono); color: var(--muted); }
 
       /* live */
       .feature { display: block; position: relative; overflow: hidden; text-decoration: none; box-shadow: 8px 8px 0 var(--violet); transition: box-shadow .15s, transform .15s; }
@@ -174,6 +174,8 @@
       .reach a { text-decoration-color: var(--ink); }
       .reach a:hover { color: #000; text-decoration-color: #000; }
       .socials { margin-top: 32px; }
+      #contact #rider { margin-top: 48px; }
+      #contact #rider + .socials { margin-top: 56px; }
       .m0 { margin: 0; }
       .nw { white-space: nowrap; }
 
@@ -248,8 +250,8 @@
       /* "Print / save PDF" on the rider prints only the rider, light, on one page */
       @media print {
         :root { --bg: #fff; --panel: #fff; --line: #ccc; --ink: #000; --muted: #333; --dim: #555; --blue: #000; }
-        body.print-rider > :not(main), body.print-rider main > :not(#press), body.print-rider .reach, body.print-rider .kit > :not(#rider),
-        body.print-rider .no-print, body::after, body.print-rider #press > h2, body.print-rider #rider > h3, body.print-rider #rider > .sub { display: none !important; }
+        body.print-rider > :not(main), body.print-rider main > :not(#contact), body.print-rider .reach, body.print-rider #contact > :not(#rider),
+        body.print-rider .no-print, body::after, body.print-rider #rider > h3, body.print-rider #rider > .sub { display: none !important; }
         body.print-rider main, body.print-rider section { padding: 0; border: 0; max-width: none; }
         body.print-rider #rider::before { content: 'postbag · technical rider'; display: block; font: italic 800 24px var(--serif); margin-bottom: 12px; }
         .plot .dotline { stroke-dasharray: none; }
@@ -294,7 +296,7 @@
     <main>
       <!-- ============================================================
            EDIT BELOW. Everything here is plain HTML. Sections:
-           About, Listen, See (live session and past shows), Press, Booking.
+           About, Listen, See (live session and past shows), Press, Booking (with the technical rider).
            ============================================================ -->
 
       <section id="about" class="sound">
@@ -302,7 +304,7 @@
         <p class="lede">In pursuit of the sound.</p>
         <p>postbag is MUUNJI and os.10, a Brooklyn duo by way of Texas. They started out as roommates in Seattle and now make music between the New York and Dallas scenes, where centuries-old Carnatic vocal traditions meet dusty SP-404 beats, analog synthesizers and late-night jazz harmony.</p>
         <p>Built on tactile hardware and deep musical lineage, the music trades polish for warmth, grit and human imperfection: the crate-digging spirit of classic LA beat scenes next to the meditative depth of South Indian raga.</p>
-        <p class="ref">Think Knxwledge producing a late-night session for ganavya.</p>
+        <p class="ref">Think Knxwledge producing a late-night session for ganavya.<small>Production in the lineage of Kaytranada, Floating Points and Four Tet.</small></p>
         <!-- One block per member. -->
         <div class="members">
           <div class="member">
@@ -320,13 +322,12 @@
 
       <section id="listen">
         <h2>Listen</h2>
-        <p class="sub">New here? Start with SWORDSEER, the 2025 EP.</p>
         <!-- One <li> per release. Covers live in public/music/ (112×112 webp). -->
         <ul class="rows">
-          <li><a class="rel" href="https://distrokid.com/hyperfollow/postbag/gelato"><img src="music/gelato.webp" alt="" width="56" height="56" loading="lazy"><span>gelato<small>Single, 2026</small></span></a></li>
-          <li><a class="rel" href="https://open.spotify.com/album/7u6Z2tEi9UuUWjbSvRFWA1"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>SWORDSEER<small>EP, 2025</small></span></a></li>
           <li><a class="rel" href="https://music.apple.com/us/album/ganga-feat-shuga-slim-muunji-os-10/1839316037?i=1839316311"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>ganga feat. Shuga Slim<small>From SWORDSEER, 2025</small></span></a></li>
+          <li><a class="rel" href="https://distrokid.com/hyperfollow/postbag/gelato"><img src="music/gelato.webp" alt="" width="56" height="56" loading="lazy"><span>gelato<small>Single, 2026</small></span></a></li>
           <li><a class="rel" href="https://music.apple.com/us/album/lighter-feat-muunji-os-10/1839316037?i=1839316039"><img src="music/lighter.webp" alt="" width="56" height="56" loading="lazy"><span>lighter<small>From SWORDSEER, 2025</small></span></a></li>
+          <li><a class="rel" href="https://open.spotify.com/album/7u6Z2tEi9UuUWjbSvRFWA1"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>SWORDSEER<small>EP, 2025</small></span></a></li>
           <li><a class="rel" href="https://open.spotify.com/album/0uQUYPtIiOXklg9SKNzJRH"><img src="music/dusty.webp" alt="" width="56" height="56" loading="lazy"><span>DUSTY<small>Mixtape</small></span></a></li>
           <li><a class="rel" href="https://open.spotify.com/album/70yNrqM5sd3tXVzZH0ScrU"><img src="music/arboretum.webp" alt="" width="56" height="56" loading="lazy"><span>ARBORETUM<small>Mixtape</small></span></a></li>
         </ul>
@@ -354,7 +355,6 @@
           <li><div class="row"><span class="when">Dec 2025</span><span class="where">Arlene’s Grocery<small>95 Stanton St</small></span></div></li>
           <li><div class="row"><span class="when">Oct 4, 2025</span><span class="where">Arrambam Records artists showcase<small>Eris Evolution, Brooklyn</small></span></div></li>
         </ul>
-        <p class="empty" hidden>Nothing announced right now.</p>
       </section>
 
       <!-- Reach numbers are dated: update or delete when they go stale. -->
@@ -377,9 +377,8 @@
               <button type="button" role="tab" aria-selected="true" aria-controls="bio-line" id="t-line">One line</button>
               <button type="button" role="tab" aria-selected="false" aria-controls="bio-short" id="t-short">Short</button>
               <button type="button" role="tab" aria-selected="false" aria-controls="bio-long" id="t-long">Long</button>
-              <button type="button" role="tab" aria-selected="false" aria-controls="bio-pitch" id="t-pitch">Partners</button>
             </div>
-            <!-- One line: listings and captions. Short: social. Long: articles. Partners: sync, brands, radio, playlist pitches. -->
+            <!-- One line: listings and captions. Short: social. Long: articles. -->
             <div class="bio" id="bio-line" role="tabpanel" aria-labelledby="t-line">
               <p>postbag is the Brooklyn duo of MUUNJI and os.10, from Texas, mixing hip-hop, South Indian classical vocals and dreamy lo-fi production.</p>
             </div>
@@ -391,58 +390,8 @@
               <p>Built on a foundation of tactile hardware and deep musical lineage, postbag rejects the sterile polish of modern electronic fusion in favor of warmth, grit, and human imperfection. os.10 anchors the sound with unquantized, tape-saturated drum grooves, warm basslines, and shimmering analog synth textures, while MUUNJI weaves intricate South Indian classical phrasing, microtonal ornamentation (gamakas), and soulful melodic storytelling through the mix.</p>
               <p>Across releases like <i>SWORDSEER</i> and singles such as “SPOKANE” and “NIGHT SLIDER,” the duo bridges worlds that rarely share the same room—channeling the crate-digging spirit of classic LA beat scenes alongside the meditative depth of South Indian raga traditions. Equally at home in an intimate Brooklyn listening lounge or a late-night headphone session, postbag makes borderless, genre-fluid music that feels both deeply rooted and unmistakably forward-looking.</p>
             </div>
-            <div class="bio" id="bio-pitch" role="tabpanel" aria-labelledby="t-pitch" hidden>
-              <p>postbag is a Brooklyn-based electronic and global-fusion duo (MUUNJI and os.10) positioned at the intersection of three high-growth listening ecosystems: lo-fi/instrumental hip-hop, South Asian diaspora indie/R&amp;B, and contemporary jazz crossover.</p>
-              <p>Combining organic, expressive Carnatic vocals with hardware-driven beats and cinematic synth textures, postbag delivers high-replayability tracks built for editorial mood playlists, tastemaker radio, and sync placements seeking distinct cultural texture without sacrificing modern groove. With a cohesive visual identity, live hardware performance setup, and an engaged cross-genre audience, postbag offers partners a fresh, authentic voice in modern global electronic music.</p>
-              <p>Think Knxwledge producing a late-night session for ganavya: warm analog synths, dusty SP-404 drums, and hypnotic Carnatic vocals.</p>
-              <p>If you like Kaytranada, Floating Points, or Four Tet, postbag taps into that same obsession with analog warmth, global samples, and groove-driven electronics, stripped down to an intimate, bedroom-studio scale.</p>
-            </div>
             <p class="meta" aria-live="polite"></p>
             <div class="actions no-print"><button type="button" class="btn" data-copy>Copy text</button></div>
-          </div>
-
-          <div id="rider">
-            <h3>Technical rider</h3>
-            <p class="sub">Stage plot and input list. <!-- Draft from photos of your live setup: check against your real rig. --></p>
-            <!-- Stage plot. Positions are in a 600×300 box; audience is at the bottom. -->
-            <svg class="plot" viewBox="0 0 600 300" role="img" aria-label="Stage plot: os.10 at a table with SP-404 and synths stage left, MUUNJI with a handheld mic stage right, a wedge in front of each, power at the table.">
-              <rect class="dotline" x="20" y="20" width="560" height="230" rx="14" stroke="var(--dim)" />
-              <text x="300" y="285" text-anchor="middle">audience</text>
-              <g>
-                <rect class="dotline" x="90" y="80" width="180" height="60" rx="6" stroke="var(--teal)" />
-                <text x="180" y="115" text-anchor="middle">SP-404 + synths · ch 1–6</text>
-                <circle cx="180" cy="172" r="12" fill="var(--teal)" opacity=".9" />
-                <text x="180" y="204" text-anchor="middle">os.10</text>
-                <rect x="98" y="48" width="30" height="18" rx="3" fill="none" stroke="var(--muted)" />
-                <text x="136" y="61">power</text>
-              </g>
-              <g>
-                <circle class="dotline" cx="420" cy="172" r="30" stroke="var(--violet)" />
-                <circle cx="420" cy="172" r="12" fill="var(--violet)" opacity=".9" />
-                <text x="420" y="218" text-anchor="middle">MUUNJI · vox ch 7</text>
-              </g>
-              <path class="dotline" d="M145 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
-              <path class="dotline" d="M385 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
-              <text x="300" y="236" text-anchor="middle">wedges · mix A / mix B</text>
-            </svg>
-            <table class="inputs">
-              <thead><tr><th>Ch</th><th>Source</th><th>Connection</th></tr></thead>
-              <tbody>
-                <tr><td>1–2</td><td>SP-404 (L/R)</td><td>DI</td></tr>
-                <tr><td>3–4</td><td>Analog synth (L/R)</td><td>DI</td></tr>
-                <tr><td>5–6</td><td>Synth 2 / spare stereo (L/R)</td><td>DI</td></tr>
-                <tr><td>7</td><td>Vocal (MUUNJI)</td><td>Handheld SM58 or similar, straight stand</td></tr>
-                <tr><td>8</td><td>Talkback / spare</td><td>SM58</td></tr>
-              </tbody>
-            </table>
-            <ul class="notes">
-              <li>Two monitor mixes, one wedge each.</li>
-              <li>One table about 150 × 70 cm with two power drops.</li>
-              <li>Set up and line check: 30 min. Set length: 40–60 min.</li>
-            </ul>
-            <div class="actions no-print">
-              <button type="button" class="btn" data-print>Print / save as PDF</button>
-            </div>
           </div>
 
           <div id="photos">
@@ -465,6 +414,50 @@
         <h2>Booking</h2>
         <a class="email" href="mailto:postbagproductions@gmail.com">postbagproductions@gmail.com</a>
         <p class="sub" style="margin-top:12px">Booking, press and everything else. Based in Brooklyn, New York.</p>
+        <div id="rider">
+          <h3>Technical rider</h3>
+          <p class="sub">Stage plot and input list. <!-- Draft from photos of your live setup: check against your real rig. --></p>
+          <!-- Stage plot. Positions are in a 600×300 box; audience is at the bottom. -->
+          <svg class="plot" viewBox="0 0 600 300" role="img" aria-label="Stage plot: os.10 at a table with SP-404 and synths stage left, MUUNJI with a handheld mic stage right, a wedge in front of each, power at the table.">
+            <rect class="dotline" x="20" y="20" width="560" height="230" rx="14" stroke="var(--dim)" />
+            <text x="300" y="285" text-anchor="middle">audience</text>
+            <g>
+              <rect class="dotline" x="90" y="80" width="180" height="60" rx="6" stroke="var(--teal)" />
+              <text x="180" y="115" text-anchor="middle">SP-404 + synths · ch 1–6</text>
+              <circle cx="180" cy="172" r="12" fill="var(--teal)" opacity=".9" />
+              <text x="180" y="204" text-anchor="middle">os.10</text>
+              <rect x="98" y="48" width="30" height="18" rx="3" fill="none" stroke="var(--muted)" />
+              <text x="136" y="61">power</text>
+            </g>
+            <g>
+              <circle class="dotline" cx="420" cy="172" r="30" stroke="var(--violet)" />
+              <circle cx="420" cy="172" r="12" fill="var(--violet)" opacity=".9" />
+              <text x="420" y="218" text-anchor="middle">MUUNJI · vox ch 7</text>
+            </g>
+            <path class="dotline" d="M145 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
+            <path class="dotline" d="M385 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
+            <text x="300" y="236" text-anchor="middle">wedges · mix A / mix B</text>
+          </svg>
+          <table class="inputs">
+            <thead><tr><th>Ch</th><th>Source</th><th>Connection</th></tr></thead>
+            <tbody>
+              <tr><td>1–2</td><td>SP-404 (L/R)</td><td>DI</td></tr>
+              <tr><td>3–4</td><td>Analog synth (L/R)</td><td>DI</td></tr>
+              <tr><td>5–6</td><td>Synth 2 / spare stereo (L/R)</td><td>DI</td></tr>
+              <tr><td>7</td><td>Vocal (MUUNJI)</td><td>Handheld SM58 or similar, straight stand</td></tr>
+              <tr><td>8</td><td>Talkback / spare</td><td>SM58</td></tr>
+            </tbody>
+          </table>
+          <ul class="notes">
+            <li>Two monitor mixes, one wedge each.</li>
+            <li>One table about 150 × 70 cm with two power drops.</li>
+            <li>Set up and line check: 30 min. Set length: 40–60 min.</li>
+          </ul>
+          <div class="actions no-print">
+            <button type="button" class="btn" data-print>Print / save as PDF</button>
+          </div>
+        </div>
+
         <!-- Add or remove <li> rows. -->
         <ul class="rows socials">
           <li><a href="https://open.spotify.com/artist/6s6Da2dKjPaVuiV7zZOgBB">Spotify</a></li>
