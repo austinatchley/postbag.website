@@ -204,7 +204,7 @@ body::after {
   }
 }
 
-/* "Print / save PDF" on the rider prints only the rider, light, on one page */
+/* rider.html (body.print-rider): printing prints only the rider, light, on one page */
 @media print {
   :root { --bg: #fff; --panel: #fff; --line: #ccc; --ink: #000; --muted: #333; --dim: #555; --blue: #000; }
   body.print-rider > :not(main), body.print-rider main > :not(#rider),

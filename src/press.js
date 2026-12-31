@@ -1,4 +1,4 @@
-// Press kit page: bio tabs and copy, rider printing, photo zip.
+// Press kit page: bio tabs and copy, photo zip.
 {
   // Press bio: short/long tabs, word count, copy.
   const tabs = [...document.querySelectorAll('#bio [role=tab]')];
@@ -24,13 +24,6 @@
     const text = [...current().querySelectorAll('p')].map((p) => p.innerText.trim()).join('\n\n');
     try { await navigator.clipboard.writeText(text); flash(e.currentTarget, 'Copied'); }
     catch { flash(e.currentTarget, 'Select and copy instead'); }
-  });
-
-  // Rider: print just the rider (save as PDF from the print dialog).
-  document.querySelector('[data-print]').addEventListener('click', () => {
-    document.body.classList.add('print-rider');
-    addEventListener('afterprint', () => document.body.classList.remove('print-rider'), { once: true });
-    print();
   });
 
   // Photos: zip every full-size photo in the browser. JPEGs don't compress further,
