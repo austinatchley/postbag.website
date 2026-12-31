@@ -4,12 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>postbag</title>
-    <meta name="description" content="postbag: MUUNJI and os.10. Electronic × jazz × carnatic, Brooklyn." />
+    <meta name="description" content="postbag: Brooklyn duo MUUNJI and os.10, mixing hip-hop, Carnatic vocals and dreamy lo-fi beats." />
+    <meta property="og:description" content="Brooklyn duo MUUNJI and os.10, mixing hip-hop, Carnatic vocals and dreamy lo-fi beats." />
     <meta name="theme-color" content="#050608" />
     <meta property="og:title" content="postbag" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="splat/stage-photo.webp" />
-    <meta name="claude:search" content="A bare-bones, very dark landing page for postbag, a duo. The hero shows their photos as a cloud of soft glowing dots like a gaussian splat that tilts in 3D on hover or drag,; below are about, member bios, streaming links, shows, a press kit (bios, stage plot, photo downloads) and contact sections in black, gray, teal and purple." />
+    <meta name="claude:search" content="A bare-bones, very dark landing page for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats. The hero is a stage photo as a cloud of soft glowing dots like a gaussian splat that tilts in 3D on hover or drag; below are sections on their sound and members, releases with cover art, a live session and past shows, press (reach, bios, rider, photos) and booking, in black, gray, teal and purple." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='7' fill='%2340d8c4'/%3E%3Ccircle cx='21' cy='16' r='7' fill='%239b87f5' fill-opacity='.85'/%3E%3C/svg%3E" />
     <style>
       /*
@@ -70,6 +71,7 @@
       splat-portrait { width: min(100%, calc(74vh * var(--splat-aspect))); }
       splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
       .hint { margin: 0; font-size: 13px; color: var(--dim); }
+      .tagline { margin: 6px 0 0; max-width: 34ch; text-align: center; color: var(--muted); font-size: 15px; text-wrap: balance; }
 
       /* sections */
       main { max-width: 680px; margin: 0 auto; padding: 0 max(5vw, 20px); }
@@ -102,6 +104,33 @@
       }
       h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
       .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+
+      .sound p { margin: 16px 0 0; }
+      .sound .lede + p { color: var(--ink); }
+      .sound .lede + p + p { color: var(--muted); }
+      .ref { margin: 28px 0 0; padding-left: 16px; border-left: 2px solid var(--violet); color: var(--muted); font-style: italic; }
+
+      /* live */
+      .feature { display: block; position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); text-decoration: none; }
+      .feature img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; filter: saturate(.85) brightness(.85); transition: filter .4s, transform .6s; }
+      .feature:hover img { filter: none; transform: scale(1.02); }
+      .feature::after {
+        content: '▶'; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+        width: 58px; height: 58px; display: grid; place-items: center; padding-left: 4px; border-radius: 50%;
+        background: rgb(5 6 8 / .7); color: var(--teal); font-size: 18px; border: 1px solid color-mix(in srgb, var(--teal) 50%, transparent);
+      }
+      .live-meta h3 { margin: 18px 0 4px; }
+      .live-meta p { margin: 0 0 8px; color: var(--muted); }
+      .live-meta .credits { font-size: 14px; color: var(--dim); }
+      .shows-head { margin: 40px 0 6px; }
+
+      /* press */
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 24px; margin: 0 0 48px; }
+      .stats b { display: block; font-size: clamp(28px, 5vw, 38px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; color: var(--teal); }
+      .stats div:nth-child(2) b { color: var(--violet); }
+      .stats div:nth-child(3) b { font-size: 18px; line-height: 1.4; color: var(--ink); font-weight: 500; }
+      .stats span { color: var(--muted); font-size: 14px; }
+      .socials { margin-top: 28px; }
 
       /* members */
       .members { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; margin-top: 36px; }
@@ -204,12 +233,11 @@
     <header class="top">
       <a class="mark" href="#">postbag<span>.</span></a>
       <nav aria-label="Sections">
-        <a href="#about">About</a>
+        <a href="#sound">Sound</a>
         <a href="#music">Music</a>
-        <a href="#links">Links</a>
-        <a href="#shows">Shows</a>
+        <a href="#live">Live</a>
         <a href="#press">Press</a>
-        <a href="#contact">Contact</a>
+        <a href="#contact">Booking</a>
       </nav>
     </header>
 
@@ -219,43 +247,45 @@
       <div class="stage">
         <splat-portrait src="splat/stage-photo.webp" depth="splat/stage-depth.png" bg="splat/stage-bg.webp" pivot="0.34"
           style="--splat-aspect: 800 / 1200"
-          label="The two of us performing on a small stage, one at a synth, one singing. Move the pointer or drag to tilt the scene in 3D."></splat-portrait>
+          label="os.10 at a synth and MUUNJI singing on a small stage. Move the pointer or drag to tilt the scene in 3D."></splat-portrait>
       </div>
+      <p class="tagline">Brooklyn duo MUUNJI and os.10, mixing hip-hop, Carnatic vocals and dreamy lo-fi beats.</p>
       <p class="hint">Hover or drag to tilt</p>
     </div>
 
     <main>
       <!-- ============================================================
-           EDIT BELOW. Everything here is plain HTML; the text in each
-           section is a placeholder to replace with your own.
+           EDIT BELOW. Everything here is plain HTML. Sections:
+           Sound, Music, Live (with past shows), Press, Booking.
            ============================================================ -->
 
-      <section id="about">
-        <h2>About</h2>
+      <section id="sound" class="sound">
+        <h2>Sound</h2>
         <p class="lede">In pursuit of the <span class="scrawl">sound.<svg viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 15 C 40 6, 80 20, 120 11 S 180 8, 197 14 M 20 20 C 70 15, 130 22, 186 17" /></svg></span></p>
-        <p>postbag is the Brooklyn based duo of MUUNJI &amp; os.10. Both hailing from the Lone Star state, living as roommates in Seattle, and now finding community in the NYC and Dallas music scenes, postbag draws from near and far to deliver a unique blend of influences.</p>
+        <p>postbag is MUUNJI and os.10, a Brooklyn duo by way of Texas. They started out as roommates in Seattle and now make music between the New York and Dallas scenes, where centuries-old Carnatic vocal traditions meet dusty SP-404 beats, analog synthesizers and late-night jazz harmony.</p>
+        <p>Built on tactile hardware and deep musical lineage, the music trades polish for warmth, grit and human imperfection: the crate-digging spirit of classic LA beat scenes next to the meditative depth of South Indian raga.</p>
+        <p class="ref">Think J Dilla or Knxwledge producing a late-night session for ganavya.</p>
         <!-- One block per member. -->
         <div class="members">
           <div class="member">
             <h3><a href="https://www.instagram.com/muunji.wav/">MUUNJI</a></h3>
-            <p class="role">Carnatic vocals</p>
-            <p>MUUNJI is a Tamil-American vocalist, producer and visual artist. Trained in Carnatic music from the age of 3, MUUNJI fuses sounds from South Indian Classical music with the raw energy of hip-hop. He has studied Carnatic music under Natana Valiveti, Vishaal Sapuram and Deepa Murthy. MUUNJI appears on the Arrambam tape, delivering a blend of folk, classical, and cinematic Tamil vocals across the project.</p>
+            <p class="role">Vocals</p>
+            <p>A Tamil-American vocalist, producer and visual artist, trained in Carnatic music from the age of 3 under Natana Valiveti, Vishaal Sapuram and Deepa Murthy. He brings South Indian classical phrasing, microtonal gamakas and melodic storytelling to the raw energy of hip-hop, and sings folk, classical and cinematic Tamil vocals across the Arrambam tape.</p>
           </div>
           <div class="member">
             <h3><a href="https://www.instagram.com/os.10.mp3/">os.10</a></h3>
-            <p class="role">SP-404, analog synths, production</p>
-            <p>os.10 weaves dense, lo-fi production into uniquely dreamy tracks. His depth of catalogue, sharp ear, and prolific production is the engine that powers postbag. Best listened to in the midnight hour, os.10 is constantly refining his workflows using the many tools in his arsenal, including his SP-404 and growing army of synthesizers.</p>
+            <p class="role">SP-404, synths, production</p>
+            <p>The engine of postbag: a deep catalogue and a sharp ear, turned into dense, dreamy lo-fi. Unquantized, tape-saturated drums, warm basslines and shimmering synth textures, built on an SP-404 and a growing army of synthesizers. Best heard in the midnight hour.</p>
           </div>
         </div>
-        <p>Together, the duo are committed to experimentation and exploration, evidenced in their 2025 EP <a href="https://open.spotify.com/album/7u6Z2tEi9UuUWjbSvRFWA1">SWORDSEER</a>, as well as across their mixtapes <a href="https://open.spotify.com/album/0uQUYPtIiOXklg9SKNzJRH">DUSTY</a> and <a href="https://open.spotify.com/album/70yNrqM5sd3tXVzZH0ScrU">ARBORETUM</a>.</p>
       </section>
 
       <section id="music">
         <h2>Music</h2>
+        <p class="sub">New here? Start with SWORDSEER, the 2025 EP.</p>
         <!-- One <li> per release. Covers live in public/music/ (112×112 webp). -->
         <ul class="rows">
           <li><a class="rel" href="https://distrokid.com/hyperfollow/postbag/gelato"><img src="music/gelato.webp" alt="" width="56" height="56" loading="lazy"><span>gelato<small>Single, 2026</small></span></a></li>
-          <li><a class="rel" href="https://youtu.be/0cv5-zZvD-M"><img src="music/live.webp" alt="" width="56" height="56" loading="lazy"><span>live @ [the] p[art]y vol. 5<small>Live session, Williamsburg, 2026</small></span></a></li>
           <li><a class="rel" href="https://open.spotify.com/album/7u6Z2tEi9UuUWjbSvRFWA1"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>SWORDSEER<small>EP, 2025</small></span></a></li>
           <li><a class="rel" href="https://music.apple.com/us/album/ganga-feat-shuga-slim-muunji-os-10/1839316037?i=1839316311"><img src="music/swordseer.webp" alt="" width="56" height="56" loading="lazy"><span>ganga feat. Shuga Slim<small>From SWORDSEER, 2025</small></span></a></li>
           <li><a class="rel" href="https://music.apple.com/us/album/lighter-feat-muunji-os-10/1839316037?i=1839316039"><img src="music/lighter.webp" alt="" width="56" height="56" loading="lazy"><span>lighter<small>From SWORDSEER, 2025</small></span></a></li>
@@ -264,25 +294,18 @@
         </ul>
       </section>
 
-      <section id="links">
-        <h2>Links</h2>
-        <!-- Add or remove <li> rows. Replace each href. -->
-        <ul class="rows">
-          <li><a href="https://open.spotify.com/artist/6s6Da2dKjPaVuiV7zZOgBB">Spotify</a></li>
-          <li><a href="https://music.apple.com/us/artist/postbag/1830650805">Apple Music</a></li>
-          <li><a href="https://postbagproductions.bandcamp.com/">Bandcamp</a></li>
-          <li><a href="https://music.amazon.com/artists/B0FK5VHR1J">Amazon Music</a></li>
-          <li><a href="https://www.youtube.com/@postbagproductions">YouTube</a></li>
-          <li><a href="https://www.instagram.com/postbag.prod">Instagram</a></li>
-          <li><a href="https://www.threads.net/@postbag.prod">Threads</a></li>
-        </ul>
-        <!-- Bandcamp follow button (Bandcamp's own embed). -->
-        <iframe class="bc-follow" title="Follow postbag on Bandcamp" loading="lazy" scrolling="no"
-                src="https://bandcamp.com/band_follow_button_deluxe/2967459773"></iframe>
-      </section>
-
-      <section id="shows">
-        <h2>Shows</h2>
+      <section id="live">
+        <h2>Live</h2>
+        <a class="feature" href="https://youtu.be/0cv5-zZvD-M" aria-label="Watch live @ [the] p[art]y vol. 5 on YouTube">
+          <img src="live/vol5.webp" width="960" height="540" alt="MUUNJI singing on a Williamsburg rooftop with drums and guitar" loading="lazy">
+        </a>
+        <div class="live-meta">
+          <h3>live @ [the] p[art]y vol. 5</h3>
+          <p>Recorded October 10, 2026 on a Williamsburg rooftop. Eight minutes, fully improvised, moving between the ragas Keeravani and Behag.</p>
+          <p class="credits">MUUNJI, vocals · os.10, synths · Andy Thielen, guitar · Josiah DeNooyer, drums</p>
+          <p><a href="https://youtu.be/0cv5-zZvD-M">Watch on YouTube</a> · <a href="https://distrokid.com/hyperfollow/postbag/live--the-party-vol-5-feat-andy-thielen--josiah-denooyer">Stream the recording</a></p>
+        </div>
+        <h3 class="shows-head">Where we’ve played</h3>
         <!-- Newest first. Add a ticket link inside a row with <a href="...">Tickets</a> after the venue. -->
         <ul class="rows">
           <li><div class="row"><span class="when">Oct 10, 2026</span><span class="where">[the] p[art]y vol. 5<small>Rooftop, Williamsburg</small></span></div></li>
@@ -297,19 +320,29 @@
       </section>
 
       <section id="press">
-        <h2>Press kit</h2>
+        <h2>Press</h2>
+        <!-- Reach numbers are dated: update or delete when they go stale. -->
+        <div class="stats">
+          <div><b>1.3M</b><span>Instagram views in 30 days, December 2026</span></div>
+          <div><b>2.8M</b><span>views on our top post</span></div>
+          <div><b>“an East Coast hip-hop duo”</b><span><a href="https://www.dallasobserver.com/music/sudarshan-iyengar-sangita-app-musicians-interview-22701966/">Dallas Observer</a>, in a feature on MUUNJI</span></div>
+        </div>
         <div class="kit">
 
           <div id="bio">
             <h3>Press bio</h3>
             <p class="sub">Free to use as written.</p>
             <div class="tabs no-print" role="tablist" aria-label="Bio version">
-              <button type="button" role="tab" aria-selected="true" aria-controls="bio-short" id="t-short">Short</button>
+              <button type="button" role="tab" aria-selected="true" aria-controls="bio-line" id="t-line">One line</button>
+              <button type="button" role="tab" aria-selected="false" aria-controls="bio-short" id="t-short">Short</button>
               <button type="button" role="tab" aria-selected="false" aria-controls="bio-long" id="t-long">Long</button>
               <button type="button" role="tab" aria-selected="false" aria-controls="bio-pitch" id="t-pitch">Partners</button>
             </div>
-            <!-- Short: listings and social. Long: articles. Partners: sync, brands, radio, playlist pitches. -->
-            <div class="bio" id="bio-short" role="tabpanel" aria-labelledby="t-short">
+            <!-- One line: listings and captions. Short: social. Long: articles. Partners: sync, brands, radio, playlist pitches. -->
+            <div class="bio" id="bio-line" role="tabpanel" aria-labelledby="t-line">
+              <p>postbag is the Brooklyn duo of MUUNJI and os.10, from Texas, mixing hip-hop, South Indian classical vocals and dreamy lo-fi production.</p>
+            </div>
+            <div class="bio" id="bio-short" role="tabpanel" aria-labelledby="t-short" hidden>
               <p>postbag is the genre-blurring NYC duo of MUUNJI and os.10, fusing traditional Carnatic South Indian vocals with dusty SP-404 hip-hop beats, analog synthesizers, and jazz-inflected harmony. Balancing tape-saturated hardware grit with intricate classical phrasing, postbag crafts warm, nocturnal soundscapes that bridge global traditions and underground beat culture.</p>
             </div>
             <div class="bio" id="bio-long" role="tabpanel" aria-labelledby="t-long" hidden>
@@ -388,9 +421,22 @@
       </section>
 
       <section id="contact">
-        <h2>Contact</h2>
+        <h2>Booking</h2>
         <a class="email" href="mailto:postbagproductions@gmail.com">postbagproductions@gmail.com</a>
         <p class="sub" style="margin-top:12px">Booking, press and everything else. Based in Brooklyn, New York.</p>
+        <!-- Add or remove <li> rows. -->
+        <ul class="rows socials">
+          <li><a href="https://open.spotify.com/artist/6s6Da2dKjPaVuiV7zZOgBB">Spotify</a></li>
+          <li><a href="https://music.apple.com/us/artist/postbag/1830650805">Apple Music</a></li>
+          <li><a href="https://postbagproductions.bandcamp.com/">Bandcamp</a></li>
+          <li><a href="https://music.amazon.com/artists/B0FK5VHR1J">Amazon Music</a></li>
+          <li><a href="https://www.youtube.com/@postbagproductions">YouTube</a></li>
+          <li><a href="https://www.instagram.com/postbag.prod">Instagram</a></li>
+          <li><a href="https://www.threads.net/@postbag.prod">Threads</a></li>
+        </ul>
+        <!-- Bandcamp follow button (Bandcamp's own embed). -->
+        <iframe class="bc-follow" title="Follow postbag on Bandcamp" loading="lazy" scrolling="no"
+                src="https://bandcamp.com/band_follow_button_deluxe/2967459773"></iframe>
       </section>
     </main>
 
