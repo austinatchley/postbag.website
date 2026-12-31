@@ -4,11 +4,12 @@
 // straight on, the cloud reproduces the photo exactly; as the camera tilts a
 // few degrees the dots separate by depth, which reads as a gaussian splat.
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Points, BufferGeometry, BufferAttribute,
+  WebGLRenderer, Scene, PerspectiveCamera, Points, LineSegments, BufferGeometry, BufferAttribute,
   ShaderMaterial, TextureLoader, Texture, LinearFilter, NoColorSpace, MathUtils,
 } from 'three';
 
-const vertexShader = /* glsl */ `
+// Shared by the dots and the lines: where a dot sits, its colour and opacity.
+const common = /* glsl */ `
   uniform sampler2D uColor;
   uniform sampler2D uDepth;
   uniform sampler2D uBgColor;
@@ -27,10 +28,9 @@ const vertexShader = /* glsl */ `
   attribute vec2 aUv;
   attribute vec3 aRand;
 
-  varying vec4 vColor;
-  varying float vPerson;
+  struct Dot { vec3 p; vec3 col; float a; float person; float k; float br; float t; };
 
-  void main() {
+  Dot splat() {
     vec2 uv = aUv + (aRand.xy - 0.5) * uCell;              // jitter inside the cell
     vec4 dm = texture2D(uDepth, uv);
     float d = mix(dm.r, dm.b, uBg);
@@ -55,21 +55,64 @@ const vertexShader = /* glsl */ `
     float s = uShimmer * mix(0.006, 0.0015, person);
     p += s * vec3(sin(uTime * 1.3 + aRand.z * 40.0), cos(uTime * 1.1 + aRand.x * 40.0), 0.0);
 
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
-
-    float cell = uCell.y * uPlane.y * k;
-    float size = cell * mix(4.2, 3.4, person) * (0.7 + 0.6 * aRand.y) * (1.0 + 0.1 * br);
-    gl_PointSize = size * uPxPerWorld / -mv.z;
-
     // Fade: outside the oval, and empty dark background.
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    // Oval frame: dots fade out across the last ~8% inside an ellipse that fills the frame.
     float r = length((uv - 0.5) * 2.0 * 1.08);   // 1.08: keep the curve inside the cropped view
-    float e = 1.0 - smoothstep(0.9, 0.99, r + (aRand.x - 0.5) * 0.03);
+    // Fuzzy rim: each dot gets its own edge, so the boundary frays instead of cutting.
+    float e = 1.0 - smoothstep(0.8, 1.0, r + (aRand.x - 0.5) * 0.18);
+    // Strays: a few dots outside the oval survive, thinning out with distance.
+    float stray = step(0.95, aRand.y) * (1.0 - smoothstep(0.98, 1.25, r)) * 0.7;
+    e = max(e, stray);
     float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e * t;
-    vColor = vec4(col * (1.0 + 0.06 * br), a);
-    vPerson = person;
+    return Dot(p, col * (1.0 + 0.06 * br), a, person, k, br, t);
+  }
+`;
+
+const vertexShader = common + /* glsl */ `
+  varying vec4 vColor;
+  varying float vPerson;
+
+  void main() {
+    Dot s = splat();
+    vec4 mv = modelViewMatrix * vec4(s.p, 1.0);
+    gl_Position = projectionMatrix * mv;
+
+    float cell = uCell.y * uPlane.y * s.k;
+    float size = cell * mix(4.2, 3.4, s.person) * (0.7 + 0.6 * aRand.y) * (1.0 + 0.1 * s.br);
+    gl_PointSize = size * uPxPerWorld / -mv.z;
+    vColor = vec4(s.col, s.a);
+    vPerson = s.person;
+  }
+`;
+
+// Lines: a sample of dots, each tied back to the centre of the oval.
+const lineVertexShader = common + /* glsl */ `
+  attribute float aEnd;        // 0 at the dot, 1 at the centre
+  varying float vA;
+  varying float vEnd;
+  varying float vPerson;
+
+  void main() {
+    Dot s = splat();
+    vec3 centre = vec3(0.0, 0.0, -0.25 - 0.05 * s.br);
+    vec3 q = mix(s.p, centre, aEnd);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0);
+    vA = s.a;
+    vEnd = aEnd;
+    vPerson = s.person;
+  }
+`;
+
+const lineFragmentShader = /* glsl */ `
+  uniform float uLines;
+  varying float vA;
+  varying float vEnd;
+  varying float vPerson;
+  void main() {
+    // Strongest at the dot, gone by the centre. Violet from the people, teal elsewhere.
+    float a = vA * uLines * pow(1.0 - vEnd, 1.6);
+    vec3 c = mix(vec3(0.0, 0.52, 0.43), vec3(0.48, 0.24, 1.0), vPerson);
+    gl_FragColor = vec4(c * a, a);
   }
 `;
 
@@ -182,6 +225,7 @@ export class SplatScene {
       uProgress: { value: this.opts.reducedMotion ? 1 : 0 },
       uShimmer: { value: this.opts.reducedMotion ? 0 : 1 },
       uBreath: { value: 0 },
+      uLines: { value: 0.32 },
     };
     this.uniforms = shared;
     this.layers = [];
@@ -216,6 +260,50 @@ export class SplatScene {
 
     const [cols, rows] = grid(long);
     this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
+    this.addLines(cols, rows, Math.round(long * 2.2), (u, v) => sample(u, v, 1) > 128, shared);
+  }
+
+  // A sample of dots, each joined to the oval's centre by a thin line that
+  // fades out on the way in. People get about three times as many lines.
+  addLines(cols, rows, count, isPerson, shared) {
+    const picks = [];
+    const base = count / (cols * rows);
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const u = (i + 0.5) / cols, v = (j + 0.5) / rows;
+        if (Math.hypot(u - 0.5, v - 0.5) * 2.16 > 1) continue; // inside the oval only
+        if (Math.random() < base * (isPerson(u, v) ? 3 : 0.8)) picks.push([u, v]);
+      }
+    const n = picks.length;
+    const uv = new Float32Array(n * 4), rnd = new Float32Array(n * 6), end = new Float32Array(n * 2);
+    picks.forEach(([u, v], k) => {
+      const r = [Math.random(), Math.random(), Math.random()];
+      for (let e = 0; e < 2; e++) {
+        const q = k * 2 + e;
+        uv.set([u, v], q * 2);
+        rnd.set(r, q * 3);
+        end[q] = e;
+      }
+    });
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 6), 3));
+    geo.setAttribute('aUv', new BufferAttribute(uv, 2));
+    geo.setAttribute('aRand', new BufferAttribute(rnd, 3));
+    geo.setAttribute('aEnd', new BufferAttribute(end, 1));
+    const material = new ShaderMaterial({
+      uniforms: { ...shared, uCell: { value: [1 / cols, 1 / rows] }, uBg: { value: 0 } },
+      vertexShader: lineVertexShader,
+      fragmentShader: lineFragmentShader,
+      transparent: true,
+      premultipliedAlpha: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const lines = new LineSegments(geo, material);
+    lines.frustumCulled = false;
+    lines.renderOrder = 2; // over the dots
+    this.scene.add(lines);
+    this.layers.push(lines);
   }
 
   addLayer(cols, rows, keep, depthAt, isBg, shared) {
