@@ -220,12 +220,6 @@
       .photos a:hover { box-shadow: 6px 6px 0 var(--teal); transform: translate(-2px, -2px); }
       .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
       .photos a:hover img { transform: scale(1.04); }
-      .photos span {
-        position: absolute; inset: auto 0 0 0; padding: 18px 8px 6px; font-size: 12px; color: var(--ink);
-        background: linear-gradient(transparent, rgb(0 0 0 / .75)); color: #fff; font-variant-numeric: tabular-nums;
-      }
-      .photos span { font-size: 12px; }
-      .photos a:hover span { color: var(--teal); }
 
       /* film grain over everything, like the photos */
       body::after {
@@ -399,12 +393,12 @@
             <p class="sub">Full-resolution press photos.</p>
             <!-- Add a photo: put the file in public/press/ and copy one <a> line. -->
             <div class="photos">
-              <a href="press/postbag-rooftop.jpg" download><img src="press/thumb-rooftop.webp" width="400" height="400" alt="Duo portrait, rooftop at night, skyline behind" loading="lazy"><span>Rooftop</span></a>
-              <a href="press/postbag-rooftop-wide.jpg" download><img src="press/thumb-rooftop-wide.webp" width="400" height="400" alt="postbag smiling on a rooftop, city lights behind" loading="lazy"><span>Rooftop wide</span></a>
-              <a href="press/postbag-visuals.jpg" download><img src="press/thumb-visuals.webp" width="400" height="400" alt="postbag performing in front of projected visuals, Jul 25, 2026" loading="lazy"><span>Live, visuals</span></a>
-              <a href="press/postbag-brick.jpg" download><img src="press/thumb-brick.webp" width="400" height="400" alt="postbag performing against a brick wall at Box of Moonlight" loading="lazy"><span>Live, brick</span></a>
-              <a href="press/postbag-purple.jpg" download><img src="press/thumb-purple.webp" width="400" height="400" alt="MUUNJI and os.10 on stage in purple light at Eris Evolution" loading="lazy"><span>Live, purple</span></a>
-              <a href="press/postbag-crowd.jpg" download><img src="press/thumb-crowd.webp" width="400" height="400" alt="postbag on stage in purple light above the crowd at Box of Moonlight" loading="lazy"><span>Live, crowd</span></a>
+              <a href="press/postbag-rooftop.jpg" download><img src="press/thumb-rooftop.webp" width="400" height="400" alt="Duo portrait, rooftop at night, skyline behind" loading="lazy"></a>
+              <a href="press/postbag-rooftop-wide.jpg" download><img src="press/thumb-rooftop-wide.webp" width="400" height="400" alt="postbag smiling on a rooftop, city lights behind" loading="lazy"></a>
+              <a href="press/postbag-visuals.jpg" download><img src="press/thumb-visuals.webp" width="400" height="400" alt="postbag performing in front of projected visuals, Jul 25, 2026" loading="lazy"></a>
+              <a href="press/postbag-brick.jpg" download><img src="press/thumb-brick.webp" width="400" height="400" alt="postbag performing against a brick wall at Box of Moonlight" loading="lazy"></a>
+              <a href="press/postbag-purple.jpg" download><img src="press/thumb-purple.webp" width="400" height="400" alt="MUUNJI and os.10 on stage in purple light at Eris Evolution" loading="lazy"></a>
+              <a href="press/postbag-crowd.jpg" download><img src="press/thumb-crowd.webp" width="400" height="400" alt="postbag on stage in purple light above the crowd at Box of Moonlight" loading="lazy"></a>
             </div>
             <div class="actions"><button type="button" class="btn" data-zip>Download all (.zip)</button></div>
           </div>
