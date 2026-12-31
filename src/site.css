@@ -67,7 +67,7 @@ nav a { text-decoration: none; }
 splat-portrait { width: min(100%, calc(86vh * var(--splat-aspect))); }
 splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
 .bigmark {
-  margin: -1.11em 0 0.09em; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
+  margin: -0.42em 0 0.09em; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
   font-size: min(23vw, 300px); color: var(--ink); mix-blend-mode: difference;
 }
 .tagline { margin: 18px 0 0; max-width: 40ch; text-align: center; font-size: 15px; text-wrap: balance; color: var(--muted); }

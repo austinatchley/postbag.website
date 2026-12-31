@@ -478,7 +478,7 @@ export function buildWorld(scene, shared) {
 
   // ---------- the crowd: orcs in a pit in front of the stage, seen from behind.
   // Each is one quad; its fragment shader draws the silhouette (head, ears, horns,
-  // shoulders with spiked pauldrons, arms, a torch or a spear) and lights the edges
+  // shoulders with spiked pauldrons, arms, fists, a lit torch) and lights the edges
   // from the stage and the torches. Drawn after the performers so they stand in front.
   const orcs = [];
   for (let row = 0; row < 5; row++) {
@@ -586,16 +586,11 @@ export function buildWorld(scene, shared) {
         d = min(d, min(sdCapsule(p, vec2(-0.23, 0.58), elbL, 0.06), sdCapsule(p, elbL, handL, 0.05)));
         d = min(d, length(p - handR) - 0.055);
         d = min(d, length(p - handL) - 0.055);
-        // what the raised hand holds: a torch (lit), a spear, or nothing
+        // a raised hand is just a fist, unless it holds a lit torch
         float kind = fract(vSeed.z * 7.0 + vSeed.x * 3.0);
         bool torch = up > 0.5 && kind < 0.32;
-        bool spear = up > 0.5 && kind > 0.72;
         vec2 tip = handR + vec2(0.02, 0.14);
         if (torch) d = min(d, sdCapsule(p, handR - vec2(0.0, 0.05), tip, 0.015));
-        if (spear) {
-          d = min(d, sdCapsule(p, handR - vec2(0.03, 0.25), handR + vec2(0.03, 0.4), 0.012));
-          d = min(d, sdTri(p, handR + vec2(0.0, 0.38), handR + vec2(0.06, 0.38), handR + vec2(0.04, 0.52)));
-        }
         p.x *= bulk;
         float aa = fwidth(d) * 1.2;
         float a = smoothstep(aa, -aa, d);
