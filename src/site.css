@@ -145,6 +145,7 @@ h3 { margin: 0 0 8px; font-size: 24px; font-weight: 800; line-height: 1.1; }
 .reach q { display: block; font-size: clamp(26px, 3vw, 36px); font-weight: 800; line-height: 1.05; }
 .reach span { display: block; margin-top: 8px; font-size: 13px; }
 .reach a { text-decoration-color: var(--ink); }
+.reach .outlet { display: block; font: italic 800 clamp(30px, 3.6vw, 44px)/1.05 var(--serif); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .reach a:hover { color: #000; text-decoration-color: #000; }
 .socials { margin-top: 32px; }
 .m0 { margin: 0; }
