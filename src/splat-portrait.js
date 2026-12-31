@@ -54,6 +54,7 @@ export class SplatPortrait extends LitElement {
     }
     img {
       object-fit: cover;
+      filter: invert(1);   /* matches the cloud, which shows the photo in negative */
       transition: opacity 1.2s ease;
       -webkit-mask: radial-gradient(closest-side, #000 88%, transparent 99%);
       mask: radial-gradient(closest-side, #000 88%, transparent 99%);

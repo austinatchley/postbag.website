@@ -64,7 +64,9 @@ const common = /* glsl */ `
     float stray = step(0.95, aRand.y) * (1.0 - smoothstep(0.98, 1.25, r)) * 0.7;
     e = max(e, stray);
     float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e * t;
-    return Dot(p, col * (1.0 + 0.06 * br), a, person, k, br, t);
+    // Shown in negative: the photo's colours inverted inside the cloud.
+    vec3 neg = 1.0 - col;
+    return Dot(p, neg * (1.0 + 0.06 * br), a, person, k, br, t);
   }
 `;
 
@@ -111,7 +113,7 @@ const lineFragmentShader = /* glsl */ `
   void main() {
     // Strongest at the dot, gone by the centre. Violet from the people, teal elsewhere.
     float a = vA * uLines * pow(1.0 - vEnd, 1.6);
-    vec3 c = mix(vec3(0.0, 0.52, 0.43), vec3(0.48, 0.24, 1.0), vPerson);
+    vec3 c = mix(vec3(0.0, 0.9, 0.76), vec3(0.55, 0.36, 1.0), vPerson);
     gl_FragColor = vec4(c * a, a);
   }
 `;

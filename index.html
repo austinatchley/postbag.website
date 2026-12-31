@@ -6,18 +6,19 @@
     <title>postbag</title>
     <meta name="description" content="postbag: Brooklyn duo MUUNJI and os.10, mixing hip-hop, Carnatic vocals and dreamy lo-fi beats." />
     <meta property="og:description" content="Brooklyn duo MUUNJI and os.10, mixing hip-hop, Carnatic vocals and dreamy lo-fi beats." />
-    <meta name="theme-color" content="#f1efe7" />
+    <meta name="theme-color" content="#000000" />
     <meta property="og:title" content="postbag" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="splat/stage-photo.webp" />
-    <meta name="claude:search" content="An edgy one-page site for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats, styled like a xeroxed night flyer. The hero is a stage photo as a cloud of glowing dots like a gaussian splat that tilts in 3D on hover or drag, over a giant wordmark; below are huge wide lowercase section titles for sound, music, live shows, press and booking, a full-bleed violet band of reach figures, on a bone-white page with black type, deep teal, violet and red." />
+    <meta name="claude:search" content="A dark, edgy one-page site for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats, styled like a xeroxed night flyer. The hero is a stage photo as an oval cloud of glowing dots like a gaussian splat, in negative, with fine lines to its centre, that tilts in 3D on hover or drag, over a giant wordmark; below are huge wide lowercase section titles for sound, music, live shows, press and booking, a full-bleed violet band of reach figures, in black, bone white, teal, violet and red; the hero photo is shown in negative." />
     <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='7' fill='%2340d8c4'/%3E%3Ccircle cx='21' cy='16' r='7' fill='%239b87f5' fill-opacity='.85'/%3E%3C/svg%3E" />
     <style>
       /*
         VOICE   quiet, nocturnal, a bit dangerous; very few words
         IDEA    a night flyer: xeroxed black, one photo coming apart into light
-        COLOUR  inverted: bone-white page, black type, deep teal + violet, red as the one sharp mark
+        COLOUR  true black and bone white, saturated teal + violet, red as the one sharp mark;
+                the hero's point cloud shows the photo in negative
         TYPE    Archivo (self-hosted, one variable file): expanded black for titles,
                 condensed for dates and labels, regular for reading
         DETAIL  square corners, hard offset shadows, grain, one full-bleed violet band,
@@ -28,16 +29,16 @@
         font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
       }
       :root {
-        color-scheme: light;
-        --bg: #f1efe7;
-        --panel: #e4e2d9;
-        --line: #cfccc1;
-        --ink: #0a0a0a;
-        --muted: #4f4f55;
-        --dim: #85858c;
-        --teal: #00846d;
-        --violet: #7a3dff;
-        --blue: #00846d;
+        color-scheme: dark;
+        --bg: #000;
+        --panel: #0d0d10;
+        --line: #2a2a30;
+        --ink: #f3f2ec;
+        --muted: #a6a6ae;
+        --dim: #6e6e77;
+        --teal: #00e6c3;
+        --violet: #8b5cff;
+        --blue: #00e6c3;
         --red: #ff2e1f;
         --sans: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       }
@@ -75,8 +76,8 @@
       .hero::before {
         content: ''; position: absolute; inset: 0 0 25% 0; z-index: -1; pointer-events: none;
         background:
-          radial-gradient(38% 45% at 32% 45%, color-mix(in srgb, var(--teal) 16%, transparent), transparent 70%),
-          radial-gradient(38% 45% at 68% 55%, color-mix(in srgb, var(--violet) 18%, transparent), transparent 70%);
+          radial-gradient(38% 45% at 32% 45%, color-mix(in srgb, var(--teal) 22%, transparent), transparent 70%),
+          radial-gradient(38% 45% at 68% 55%, color-mix(in srgb, var(--violet) 26%, transparent), transparent 70%);
       }
       .hero { isolation: isolate; background: var(--bg); }
       .stage { width: 100%; display: grid; justify-items: center; position: relative; z-index: 1; }
@@ -84,7 +85,7 @@
       splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
       .bigmark {
         margin: -1.02em 0 0; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
-        font-size: min(16.5vw, 220px); color: #fff; mix-blend-mode: difference;
+        font-size: min(16.5vw, 220px); color: var(--ink); mix-blend-mode: difference;
       }
       .tagline { margin: 18px 0 0; max-width: 36ch; text-align: center; font-size: 17px; text-wrap: balance; }
       .hint { margin: 8px 0 0; font-size: 14px; font-stretch: 62%; color: var(--dim); }
@@ -180,7 +181,7 @@
       .tabs button[aria-selected='true'] { color: var(--bg); background: var(--ink); }
       .btn { border: 1px solid var(--ink); color: var(--ink); display: inline-flex; gap: 8px; align-items: center; text-decoration: none; }
       .btn:hover { background: var(--ink); color: var(--bg); }
-      .btn[data-done] { background: var(--teal); border-color: var(--teal); color: #fff; }
+      .btn[data-done] { background: var(--teal); border-color: var(--teal); color: #000; }
       .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
       .bio { border-left: 3px solid var(--violet); padding-left: 18px; }
       .bio p { margin: 0 0 12px; }
@@ -207,11 +208,11 @@
         background: linear-gradient(transparent, rgb(0 0 0 / .75)); color: #fff; font-variant-numeric: tabular-nums;
       }
       .photos span { font-stretch: 62%; font-size: 14px; font-weight: 600; }
-      .photos a:hover span { color: #5fffe0; }
+      .photos a:hover span { color: var(--teal); }
 
       /* film grain over everything, like the photos */
       body::after {
-        content: ''; position: fixed; inset: -50%; z-index: 50; pointer-events: none; opacity: .12; mix-blend-mode: multiply;
+        content: ''; position: fixed; inset: -50%; z-index: 50; pointer-events: none; opacity: .1; mix-blend-mode: overlay;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       }
       @media (prefers-reduced-motion: no-preference) {
