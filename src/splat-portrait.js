@@ -18,6 +18,10 @@ import { LitElement, html, css } from 'lit';
  *   pivot         depth (0..1) that stays still while tilting (default 0.7)
  *   density       dots along the long edge (default 360; fewer on small screens)
  *   label         accessible description
+ *   world         show only the people and their gear, standing in a procedural
+ *                 dark fantasy world (see splat-world.js)
+ *   fill          CSS selector of an ancestor for the canvas to cover (e.g. ".hero");
+ *                 by default it bleeds 20% past the element
  *
  * three.js is only downloaded once the element is within ~300px of the viewport.
  * Nothing shows until then; if WebGL is unavailable the plain photo is shown instead.
@@ -32,6 +36,8 @@ export class SplatPortrait extends LitElement {
     pivot: { type: Number },
     density: { type: Number },
     label: {},
+    world: { type: Boolean },
+    fill: {},
     _state: { state: true },
   };
 
@@ -63,9 +69,14 @@ export class SplatPortrait extends LitElement {
        fallback when 3D can't run (no WebGL, or a load error). */
     img { opacity: 0; }
     :host([data-state='error']) img { opacity: 1; }
-    /* The 3D canvas bleeds 20% past the photo on each side (BLEED in splat-scene.js),
-       so the cloud's frayed edge and strays are never cut off by a rectangle. */
+    /* The 3D canvas bleeds 20% past the photo on each side, so the cloud's frayed edge
+       and strays are never cut off by a rectangle. With fill, JS sizes it to cover that
+       ancestor instead. */
     canvas { inset: auto; top: -20%; left: -20%; width: 140%; height: 140%; cursor: grab; }
+    :host([world]) canvas {
+      -webkit-mask: linear-gradient(#000 78%, transparent);
+      mask: linear-gradient(#000 78%, transparent);
+    }
     canvas:active { cursor: grabbing; }
   `;
 
@@ -100,6 +111,8 @@ export class SplatPortrait extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._io?.disconnect();
+    this._ro?.disconnect();
+    removeEventListener('resize', this._layout);
     this._scene?.dispose();
     this._scene = undefined;
     this._state = 'idle';
@@ -113,7 +126,8 @@ export class SplatPortrait extends LitElement {
   _onMove = (e) => {
     // Mouse: follow hover. Touch/pen: follow while pressed.
     if (e.pointerType !== 'mouse' && e.buttons === 0) return;
-    const r = this.getBoundingClientRect();
+    // Map over the whole canvas, so with a world the full width of it steers.
+    const r = this.renderRoot.querySelector('canvas').getBoundingClientRect();
     // Touch/pen: inverted, so a drag pulls the scene the way the finger goes, and 1.6x the
     // range, since a finger covers less of a phone-width canvas than a mouse does.
     const dir = e.pointerType === 'mouse' ? 1 : -1.6;
@@ -128,6 +142,23 @@ export class SplatPortrait extends LitElement {
   };
 
   _onLeave = () => this._scene?.setPointer(null);
+
+  // Place the canvas (over the fill ancestor, if any) and tell the scene where the
+  // photo sits inside it.
+  _layout = () => {
+    const canvas = this.renderRoot.querySelector('canvas');
+    if (!canvas) return;
+    const host = this.getBoundingClientRect();
+    const fill = this.fill && this.closest(this.fill);
+    if (fill) {
+      const f = fill.getBoundingClientRect();
+      Object.assign(canvas.style, {
+        left: `${f.left - host.left}px`, top: `${f.top - host.top}px`, width: `${f.width}px`, height: `${f.height}px`,
+      });
+    }
+    const c = canvas.getBoundingClientRect();
+    this._scene?.setFrame({ x: host.left - c.left, y: host.top - c.top, w: host.width, h: host.height });
+  };
 
   async _boot() {
     this._state = 'loading';
@@ -151,8 +182,10 @@ export class SplatPortrait extends LitElement {
         pivot: this.pivot,
         density: small ? Math.round(this.density * 0.7) : this.density,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        world: this.world,
         onLoad: (aspect) => {
           this.style.setProperty('--splat-aspect', String(aspect));
+          requestAnimationFrame(this._layout);
           this._state = 'ready';
           this.dispatchEvent(new Event('load'));
         },
@@ -161,6 +194,12 @@ export class SplatPortrait extends LitElement {
           console.error('<splat-portrait> failed to load', err);
         },
       });
+      this._ro = new ResizeObserver(this._layout);
+      this._ro.observe(this);
+      const fill = this.fill && this.closest(this.fill);
+      if (fill) this._ro.observe(fill);
+      addEventListener('resize', this._layout);
+      this._layout();
     } catch (err) {
       this._state = 'error'; // e.g. no WebGL: the plain photo stays visible
       console.error('<splat-portrait>', err);

@@ -7,6 +7,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, Points, LineSegments, BufferGeometry, BufferAttribute,
   ShaderMaterial, TextureLoader, Texture, LinearFilter, NoColorSpace, MathUtils,
 } from 'three';
+import { buildWorld } from './splat-world.js';
 
 // Shared by the dots and the lines: where a dot sits, its colour and opacity.
 const common = /* glsl */ `
@@ -24,6 +25,7 @@ const common = /* glsl */ `
   uniform float uProgress;    // 0..1 intro
   uniform float uShimmer;
   uniform float uBreath;      // 0..1: how much the resting 'breath' shows
+  uniform float uWorld;       // 1: only the people and their gear, standing in the world
 
   attribute vec2 aUv;
   attribute vec3 aRand;
@@ -64,6 +66,12 @@ const common = /* glsl */ `
     float stray = step(0.95, aRand.y) * (1.0 - smoothstep(0.98, 1.25, r)) * 0.7;
     e = max(e, stray);
     float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e * t;
+    if (uWorld > 0.5) {
+      // Keep the people plus whatever stands near the camera (mic, stands, keyboard),
+      // but not the stage floor along the bottom or the lights along the top.
+      float gear = smoothstep(0.40, 0.47, d) * smoothstep(0.15, 0.17, uv.y) * (1.0 - smoothstep(0.78, 0.82, uv.y));
+      a = max(person, gear) * t;
+    }
     // Shown in negative: the photo's colours inverted inside the cloud.
     vec3 neg = 1.0 - col;
     return Dot(p, neg * (1.0 + 0.06 * br), a, person, k, br, t);
@@ -149,10 +157,6 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-// How far the canvas extends past the element on each side, as a fraction of its
-// size. Must match the canvas inset in splat-portrait.js.
-export const BLEED = 0.2;
-
 function loadImage(src) {
   return new Promise((res, rej) => {
     const i = new Image();
@@ -181,7 +185,7 @@ export class SplatScene {
     // Soft dots overlap a lot; 1.5x is visually identical to 2x and far cheaper.
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(30, 1, 0.1, 50);
+    this.camera = new PerspectiveCamera(30, 1, 0.1, 60);
     this.camDist = 3;
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -252,6 +256,7 @@ export class SplatScene {
       uBreath: { value: 0 },
       uLines: { value: 0.32 },
       uYaw: { value: 0 },
+      uWorld: { value: this.opts.world ? 1 : 0 },
     };
     this.uniforms = shared;
     this.layers = [];
@@ -261,7 +266,7 @@ export class SplatScene {
 
     // Background layer: coarser, and only around the people, where tilting
     // opens gaps behind them.
-    if (bgColor) {
+    if (bgColor && !this.opts.world) {
       const [cols, rows] = grid(Math.round(long * 0.5));
       const need = new Uint8Array(cols * rows);
       for (let j = 0; j < rows; j++)
@@ -287,6 +292,7 @@ export class SplatScene {
     const [cols, rows] = grid(long);
     this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
     this.addLines(cols, rows, Math.round(long * 2.2), (u, v) => sample(u, v, 1) > 128, shared);
+    if (this.opts.world) this.world = buildWorld(this.scene, shared);
   }
 
   // A sample of dots, each joined to the oval's centre by a thin line that
@@ -383,18 +389,25 @@ export class SplatScene {
     else cancelAnimationFrame(this.raf);
   }
 
+  // Where the photo sits inside the canvas, in CSS pixels: {x, y, w, h}. The canvas
+  // can be larger than the photo (a bleed for the frayed edge, or a whole world).
+  setFrame(f) {
+    this.frameRect = f;
+    this.resize();
+  }
+
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     const cam = this.camera;
     cam.aspect = w / h;
-    // "cover": fill the element whatever its shape. The canvas bleeds BLEED past
-    // the element on every side, so zoom out by the same amount: the photo stays
-    // the element's size and the frayed edge and strays have room around it.
-    const fit = this.aspect ? Math.min(1, cam.aspect / this.aspect) : 1;
-    const zoom = 1 + 2 * BLEED;
-    cam.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(30) / 2) * fit * zoom));
+    const f = this.frameRect || { x: 0, y: 0, w, h };
+    // "cover" inside the frame: the photo fills it whatever its shape; the canvas
+    // around the frame shows what lies beyond, and the frame's centre is the orbit centre.
+    const fit = this.aspect ? Math.min(1, f.w / f.h / this.aspect) : 1;
+    cam.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(30) / 2) * fit * (h / f.h)));
+    cam.setViewOffset(w, h, w / 2 - (f.x + f.w / 2), h / 2 - (f.y + f.h / 2), w, h);
     cam.updateProjectionMatrix();
     if (this.uniforms) {
       const dpr = this.renderer.getPixelRatio();
@@ -442,6 +455,7 @@ export class SplatScene {
       l.geometry.dispose();
       l.material.dispose();
     }
+    this.world?.dispose();
     this.uniforms?.uColor.value.dispose();
     this.uniforms?.uDepth.value.dispose();
     this.uniforms?.uBgColor.value.dispose();

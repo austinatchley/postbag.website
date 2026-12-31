@@ -32,6 +32,15 @@ Custom domain later:
 A photo rendered as a cloud of soft gaussian dots. It tilts in 3D (±14° by default)
 as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 3D model needed.
 
+## The world (`world` and `fill`)
+On the home page the portrait has `world fill=".hero"`: only the people and their gear are drawn
+(the people mask in the depth map, plus anything near the camera), standing in a procedural dark
+fantasy world that covers the whole hero: an eclipsed sun with a gold corona, crags and spired
+towers, a nave of ruined pillars, ground mist and rising embers. It lives in `src/splat-world.js`
+and is all shaders and simple geometry, so there is nothing extra to download. It sits in the same
+3D scene as the dots, so tilting moves the layers against each other. Remove `world` to go back to
+the photo in an oval.
+
 ## How it works
 1. `scripts/depth.py` estimates depth from the single photo with Depth Anything V2 (small, ONNX, CPU).
 2. `scripts/pack.py` sharpens the depth at the people's outlines using their masks, then writes
