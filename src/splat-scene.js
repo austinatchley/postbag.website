@@ -22,6 +22,7 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uProgress;    // 0..1 intro
   uniform float uShimmer;
+  uniform float uBreath;      // 0..1: how much the resting 'breath' shows
 
   attribute vec2 aUv;
   attribute vec3 aRand;
@@ -36,10 +37,14 @@ const vertexShader = /* glsl */ `
     float person = dm.g * (1.0 - uBg);
     vec3 col = uBg > 0.5 ? texture2D(uBgColor, uv).rgb : texture2D(uColor, uv).rgb;
 
-    float z = (d - uPivot) * uDepthScale;
+    // Breathing at rest: the whole cloud expands and contracts together (~5.5 s a breath).
+    // br runs -1 (out) .. 1 (in); a little per-dot lag keeps it soft.
+    float br = uBreath * sin(uTime * 1.15 - aRand.z * 0.35);
+
+    float z = (d - uPivot) * uDepthScale * (1.0 + 0.1 * br);
     // Shrink nearer points so the front view matches the photo exactly.
     float k = (uCamDist - z) / uCamDist;
-    vec3 p = vec3((uv - 0.5) * uPlane * k, z);
+    vec3 p = vec3((uv - 0.5) * uPlane * k * (1.0 + 0.022 * br), z);
 
     // Intro: dots drift in from behind and settle.
     float t = clamp(uProgress * 1.7 - aRand.z * 0.7, 0.0, 1.0);
@@ -54,14 +59,14 @@ const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * mv;
 
     float cell = uCell.y * uPlane.y * k;
-    float size = cell * mix(4.2, 3.4, person) * (0.7 + 0.6 * aRand.y);
+    float size = cell * mix(4.2, 3.4, person) * (0.7 + 0.6 * aRand.y) * (1.0 + 0.1 * br);
     gl_PointSize = size * uPxPerWorld / -mv.z;
 
     // Fade: the frame edges, and empty dark background.
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
     vec2 e = smoothstep(vec2(0.0), vec2(0.1), uv) * smoothstep(vec2(1.0), vec2(0.9), uv);
     float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e.x * e.y * t;
-    vColor = vec4(col, a);
+    vColor = vec4(col * (1.0 + 0.06 * br), a);
     vPerson = person;
   }
 `;
@@ -174,6 +179,7 @@ export class SplatScene {
       uTime: { value: 0 },
       uProgress: { value: this.opts.reducedMotion ? 1 : 0 },
       uShimmer: { value: this.opts.reducedMotion ? 0 : 1 },
+      uBreath: { value: 0 },
     };
     this.uniforms = shared;
     this.layers = [];
@@ -290,11 +296,11 @@ export class SplatScene {
     if (this.pointer) {
       ty = this.pointer.x * range;
       tp = -this.pointer.y * range * 0.5;
-    } else if (!this.opts.reducedMotion) {
-      ty = Math.sin(t * 0.35) * range * 0.45;  // idle drift
-      tp = Math.sin(t * 0.23) * range * 0.15;
-    } else ty = tp = 0;
+    } else ty = tp = 0;  // at rest the camera settles front-on; the dots breathe instead
     const ease = 1 - Math.pow(0.001, 1 / 60 * 1.2); // ~smooth follow
+    // Breathe only at rest: fades in after the intro, out while someone is steering.
+    const breath = this.opts.reducedMotion || this.pointer || u.uProgress.value < 1 ? 0 : 1;
+    u.uBreath.value += (breath - u.uBreath.value) * 0.02;
     this.yaw += (ty - this.yaw) * ease;
     this.pitch += (tp - this.pitch) * ease;
 
