@@ -9,7 +9,10 @@
     <meta name="theme-color" content="#000000" />
     <meta property="og:title" content="postbag" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="splat/stage-photo.webp" />
+    <!-- Absolute URLs for link previews: %VITE_SITE_URL% is set in .env and filled in at build time. -->
+    <meta property="og:url" content="%VITE_SITE_URL%" />
+    <meta property="og:image" content="%VITE_SITE_URL%splat/stage-photo.webp" />
+    <link rel="canonical" href="%VITE_SITE_URL%" />
     <meta name="claude:search" content="A dark, edgy one-page site for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats, styled like a xeroxed night flyer. The hero is a stage photo as an oval cloud of glowing dots like a gaussian splat, in negative, with fine shiny gold lines to its centre, that tilts in 3D on hover or drag, over a giant wordmark; below are huge black italic serif capital section titles over mono body text: who, listen, see (live shows), press and booking, a full-bleed violet band of reach figures, in black, bone white, teal, violet and gold; the hero photo is shown in negative." />
     <link rel="preload" href="fonts/bodoni-moda-italic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/space-mono-400.woff2" as="font" type="font/woff2" crossorigin />
@@ -92,7 +95,7 @@
       splat-portrait { width: min(100%, calc(70vh * var(--splat-aspect))); }
       splat-portrait:not(:defined) { display: block; aspect-ratio: var(--splat-aspect); }
       .bigmark {
-        margin: -1.02em 0 0; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
+        margin: -1.11em 0 0.09em; position: relative; z-index: 2; pointer-events: none; white-space: nowrap;
         font-size: min(23vw, 300px); color: var(--ink); mix-blend-mode: difference;
       }
       .tagline { margin: 18px 0 0; max-width: 40ch; text-align: center; font-size: 15px; text-wrap: balance; color: var(--muted); }

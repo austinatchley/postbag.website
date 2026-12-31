@@ -10,9 +10,14 @@ The hero photo is the `<splat-portrait>` element at the top of `<body>`.
 ## Deploying
 Every push to `main` builds and publishes to GitHub Pages (`.github/workflows/deploy.yml`).
 One-time setup: repo Settings → Pages → Source: **GitHub Actions**.
-Custom domain later: add a file `public/CNAME` containing the domain (e.g. `postbag.website`),
-set the domain in Settings → Pages, and point DNS at GitHub Pages. Then make the `og:image` URL in
-`index.html` absolute (`https://your-domain/splat/stage-photo.webp`) so link previews show the photo.
+The site's public address lives in `.env` (`VITE_SITE_URL`); the build fills it into the absolute
+`og:url`, `og:image` and canonical links in `index.html`, so link previews show the photo.
+It currently points at the GitHub Pages address.
+
+Custom domain later:
+1. Change `VITE_SITE_URL` in `.env` to the domain, with a trailing slash (e.g. `https://example.com/`).
+2. Add a file `public/CNAME` containing just the bare domain (e.g. `example.com`).
+3. Set the domain in Settings → Pages, and point DNS at GitHub Pages.
 
 # The `<splat-portrait>` component
 
