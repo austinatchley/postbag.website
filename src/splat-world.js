@@ -6,14 +6,16 @@
 // y = GROUND, around the origin; the camera orbits the origin from z = 3.
 //
 //   sky dome    eclipsed sun with a gold corona, stars, cloud bands, far ridges
-//   ridges      two silhouette walls of crags and spired towers (parallax)
-//   nave        two rows of ruined stone pillars receding behind the stage
+//   ridges      two jagged silhouette walls of crags (parallax)
+//   rocks       crooked, eroded rock spires and two great crags behind the stage
 //   ground      dark stone fading into fog, a pool of gold light underfoot
 //   mist        drifting ground fog between the layers
-//   embers      gold sparks rising
+//   shafts      light falling from the eclipse through the haze
+//   embers      gold sparks rising; ash drifting down
+//   crowd       a pit of orcs in front of the stage, backlit, torches up, bouncing
 import {
-  Mesh, InstancedMesh, Points, SphereGeometry, PlaneGeometry, CylinderGeometry, BoxGeometry,
-  BufferGeometry, BufferAttribute, ShaderMaterial, Object3D, BackSide, AdditiveBlending, Vector3,
+  Mesh, Points, SphereGeometry, PlaneGeometry,
+  BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, ShaderMaterial, BackSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
@@ -39,7 +41,7 @@ const noise = /* glsl */ `
 
   // A skyline of crags with the odd spired tower: height at x.
   float skyline(float x, float seed, float towers) {
-    float h = fbm1(x * 0.35 + seed) * 1.6 + fbm1(x * 1.7 + seed * 3.0) * 0.35;
+    float h = fbm1(x * 0.35 + seed) * 1.6 + fbm1(x * 1.7 + seed * 3.0) * 0.4 + pow(fbm1(x * 5.3 + seed * 7.0), 3.0) * 0.5;
     float cw = 1.3;
     float c = floor(x / cw + seed), f = fract(x / cw + seed);
     float r = hash1(c * 7.3 + seed);
@@ -132,11 +134,12 @@ export function buildWorld(scene, shared) {
         float n = fbm(vec2(az * 2.2 + tm * 0.006, e * 9.0));
         float cl = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.3, 0.6, e));
         vec3 cc = mix(vec3(0.035, 0.03, 0.06), gold * 0.65, glow * 0.9);
-        col = mix(col, cc, cl * 0.85);
+        float flash = pow(max(sin(tm * 0.37) * sin(tm * 1.13 + 2.0) * sin(tm * 2.9), 0.0), 6.0) * 3.0;
+        col = mix(col, cc + vec3(0.35, 0.4, 0.6) * flash * n, cl * 0.85);
 
         // Far ridges at infinity (the near ones are real geometry, for parallax).
-        float r1 = 0.03 + skyline(az * 9.0, 4.0, 0.08) * 0.03;
-        float r2 = 0.01 + skyline(az * 14.0, 11.0, 0.14) * 0.022;
+        float r1 = 0.03 + skyline(az * 9.0, 4.0, 0.0) * 0.03;
+        float r2 = 0.01 + skyline(az * 14.0, 11.0, 0.0) * 0.022;
         col = mix(col, uFog * 1.15 + gold * glow * 0.12, step(e, r1));
         col = mix(col, uFog * 0.8, step(e, r2));
         if (e < 0.0) col = uFog * 0.8;
@@ -166,8 +169,8 @@ export function buildWorld(scene, shared) {
     })), order);
     m.position.set(0, GROUND + 5, z);
   };
-  ridge(-26, 2.0, 0.22, 1.5, -15);
-  ridge(-15, 7.0, 0.1, 0.95, -14);
+  ridge(-26, 2.0, 0.0, 1.7, -15);
+  ridge(-15, 7.0, 0.0, 1.05, -14);
 
   // ---------- ground
   const ground = new Mesh(new PlaneGeometry(140, 70), new ShaderMaterial({
@@ -178,9 +181,8 @@ export function buildWorld(scene, shared) {
       void main() {
         vec2 p = vWorld.xz;
         float n = fbm(p * 1.4);
-        float slab = smoothstep(0.02, 0.0, abs(fract(p.x * 0.8 + n * 0.3) - 0.5) - 0.48)
-                   + smoothstep(0.02, 0.0, abs(fract(p.y * 0.8) - 0.5) - 0.48);
-        vec3 c = vec3(0.03, 0.03, 0.045) * (0.7 + 0.6 * n) - 0.012 * slab;
+        float n2 = fbm(p * 0.25 + 9.0);
+        vec3 c = vec3(0.03, 0.03, 0.045) * (0.55 + 0.6 * n + 0.4 * n2);
         float pool = exp(-length(p - vec2(0.0, 0.1)) * 1.1);
         c += vec3(0.85, 0.6, 0.25) * pool * 0.22;
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.06), 1.0);
@@ -190,75 +192,62 @@ export function buildWorld(scene, shared) {
   ground.position.set(0, GROUND, -30);
   add(ground, -12);
 
-  // ---------- the nave: ruined pillars, the odd lintel, fallen drums
-  const stone = new ShaderMaterial({
-    uniforms: u,
-    vertexShader: worldVertex,
-    fragmentShader: noise + fog + /* glsl */ `
-      uniform float uGround;
+  // ---------- rock spires: crooked, eroded silhouettes scattered behind the stage
+  const rnd = mulberry(7);
+  const rockMat = (seed, lean, width) => new ShaderMaterial({
+    uniforms: { ...u, uSeed: { value: seed }, uLean: { value: lean }, uWidth: { value: width } },
+    vertexShader: /* glsl */ `
       varying vec3 vWorld;
-      varying vec3 vNormal;
+      varying vec2 vUv;
       void main() {
-        vec3 n = normalize(vNormal);
-        vec3 v = normalize(cameraPosition - vWorld);
-        float grain = fbm(vWorld.xy * 6.0 + vWorld.z * 3.0);
-        vec3 c = vec3(0.05, 0.05, 0.065) * (0.6 + 0.7 * grain);
-        c += vec3(0.08, 0.12, 0.16) * max(dot(n, normalize(vec3(0.35, 0.4, 1.0))), 0.0) * 0.6;   // cold fill
-        float rim = pow(1.0 - abs(dot(n, v)), 2.5);
-        c += vec3(0.85, 0.58, 0.24) * rim * (0.45 + 0.6 * max(dot(n, vec3(-uSunDir.x, 0.0, 0.0) * 4.0 + vec3(0, 0.3, 0)), 0.0));
-        c *= 0.45 + 0.55 * smoothstep(uGround, uGround + 1.2, vWorld.y);                        // mist at the foot
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform float uSeed, uLean, uWidth, uGround;
+      varying vec3 vWorld;
+      varying vec2 vUv;
+      void main() {
+        float y = vUv.y;                                   // 0 at the foot, 1 at the tip
+        // Spine wanders and leans; the body tapers, bulges and erodes along its height.
+        float spine = 0.5 + uLean * y * y + (fbm1(y * 3.0 + uSeed) - 0.5) * 0.22;
+        float w = uWidth * pow(1.0 - y, 0.55) * (0.75 + 0.5 * fbm1(y * 5.0 + uSeed * 2.0));
+        w += (fbm(vec2(y * 18.0, uSeed)) - 0.5) * 0.06 * (1.0 - y * 0.5);  // ragged edge
+        float dx = vUv.x - spine;
+        float inside = w - abs(dx);
+        if (inside < 0.0) discard;
+        float edge = smoothstep(0.035, 0.0, inside);
+        float sideSun = smoothstep(0.0, -1.0, sign(dx) * sign(-uSunDir.x)) ;  // the edge facing the sun
+        float grain = fbm(vec2(vUv.x * 9.0, y * 26.0) + uSeed);
+        float cracks = smoothstep(0.5, 0.56, fbm(vec2(vUv.x * 4.0, y * 9.0) + uSeed * 3.0));
+        vec3 c = vec3(0.032, 0.032, 0.045) * (0.55 + 0.8 * grain) - 0.015 * cracks;
+        c += vec3(0.07, 0.1, 0.13) * (0.3 + 0.7 * (1.0 - abs(dx) / max(w, 1e-3))) * 0.35;   // cold sheen
+        c += vec3(0.9, 0.6, 0.25) * edge * (0.25 + 0.55 * sideSun);                          // gold rim
+        c *= 0.4 + 0.6 * smoothstep(uGround, uGround + 1.4, vWorld.y);                      // mist at the foot
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.055), 1.0);
       }`,
   });
-  const rnd = mulberry(7);
-  const o = new Object3D();
-  const pillars = [];
-  for (let z = -3.2, k = 0; z > -26; z -= 2.3 + rnd() * 0.4, k++)
-    for (const side of [-1, 1]) {
-      const broken = rnd() < 0.3;
-      const h = broken ? 0.5 + rnd() * 1.4 : 3.2 + rnd() * 2.6;
-      pillars.push({ x: side * (2.1 + rnd() * 0.3 + k * 0.04), z, h, side, broken });
-    }
-  const cols = new InstancedMesh(new CylinderGeometry(0.2, 0.25, 1, 10), stone, pillars.length + 8);
-  let n = 0;
-  for (const p of pillars) {
-    o.position.set(p.x, GROUND + p.h / 2, p.z);
-    o.rotation.set((rnd() - 0.5) * 0.04, rnd() * 6, (rnd() - 0.5) * (p.broken ? 0.12 : 0.03));
-    o.scale.set(1, p.h, 1);
-    o.updateMatrix();
-    cols.setMatrixAt(n++, o.matrix);
+  const rocks = [];
+  for (let i = 0; i < 22; i++) {
+    const side = i % 2 ? 1 : -1;
+    const z = -2.5 - Math.pow(rnd(), 0.8) * 22;
+    const x = side * (1.8 + rnd() * (3 + -z * 0.35));
+    const h = (1.2 + rnd() * 3.8) * (rnd() < 0.25 ? 0.45 : 1);
+    rocks.push({ x, z, h, w: h * (0.35 + rnd() * 0.35), seed: rnd() * 50, lean: (rnd() - 0.5) * 0.5 });
   }
-  for (let i = 0; i < 8; i++) { // fallen drums on the floor
-    const side = rnd() < 0.5 ? -1 : 1;
-    o.position.set(side * (0.9 + rnd() * 1.6), GROUND + 0.2, -2 - rnd() * 14);
-    o.rotation.set(0, rnd() * 3, Math.PI / 2);
-    o.scale.set(0.9, 0.5 + rnd() * 0.8, 0.9);
-    o.updateMatrix();
-    cols.setMatrixAt(n++, o.matrix);
-  }
-  cols.count = n;
-  add(cols, -10);
-  // Lintels across the nave where both pillars still stand.
-  const beams = [];
-  for (let i = 0; i + 1 < pillars.length; i += 2) {
-    const [a, b] = [pillars[i], pillars[i + 1]];
-    if (!a.broken && !b.broken && rnd() < 0.55) beams.push({ z: a.z, y: GROUND + Math.min(a.h, b.h), w: b.x - a.x + 0.6 });
-  }
-  if (beams.length) {
-    const lint = new InstancedMesh(new BoxGeometry(1, 0.32, 0.5), stone, beams.length);
-    beams.forEach((b, i) => {
-      o.position.set(0, b.y + 0.16, b.z);
-      o.rotation.set(0, 0, (rnd() - 0.5) * 0.06);
-      o.scale.set(b.w, 1, 1);
-      o.updateMatrix();
-      lint.setMatrixAt(i, o.matrix);
-    });
-    add(lint, -10);
+  rocks.push({ x: 4.8, z: -9, h: 7.5, w: 3.2, seed: 3.3, lean: -0.18 });   // two great crags framing the view
+  rocks.push({ x: -5.6, z: -12, h: 8.5, w: 3.6, seed: 8.1, lean: 0.14 });
+  rocks.sort((a, b) => a.z - b.z);
+  for (const r of rocks) {
+    const m = add(new Mesh(new PlaneGeometry(r.w, r.h), rockMat(r.seed, r.lean, 0.42)), -10);
+    m.position.set(r.x, GROUND + r.h / 2 - 0.05, r.z);
   }
 
   // ---------- drifting ground mist, in sheets between the layers
-  for (const [z, w, s] of [[-2.6, 16, 1], [-6, 26, -1], [-11, 40, 1], [-19, 60, -1]]) {
-    const m = add(new Mesh(new PlaneGeometry(w, 1.8), new ShaderMaterial({
+  for (const [z, w, s] of [[-2.4, 18, 1], [-4.5, 24, -1], [-7.5, 32, 1], [-11, 42, -1], [-16, 54, 1], [-22, 70, -1]]) {
+    const m = add(new Mesh(new PlaneGeometry(w, 2.2), new ShaderMaterial({
       uniforms: { ...u, uDir: { value: s }, uZ: { value: z } },
       transparent: true, depthWrite: false, premultipliedAlpha: true,
       vertexShader: worldVertex,
@@ -269,7 +258,7 @@ export function buildWorld(scene, shared) {
           float tm = uTime * uShimmer;
           float n = fbm(vec2(vWorld.x * 0.35 + tm * 0.04 * uDir + uZ, vWorld.y * 1.1 - tm * 0.02));
           float h = vWorld.y - uGround;
-          float a = smoothstep(0.38, 0.8, n) * smoothstep(1.4, 0.05, h) * smoothstep(0.0, 0.15, h) * 0.3;
+          float a = smoothstep(0.3, 0.8, n) * smoothstep(1.7, 0.05, h) * smoothstep(0.0, 0.12, h) * 0.42;
           vec3 c = vec3(0.34, 0.4, 0.52);
           gl_FragColor = vec4(c * a, a);
         }`,
@@ -278,7 +267,7 @@ export function buildWorld(scene, shared) {
   }
 
   // ---------- embers rising
-  const count = 420;
+  const count = 700;
   const seed = new Float32Array(count * 4);
   for (let i = 0; i < count * 4; i++) seed[i] = rnd();
   const eg = new BufferGeometry();
@@ -295,7 +284,7 @@ export function buildWorld(scene, shared) {
         float rise = 4.5;
         float y = uGround + mod(tm * (0.12 + 0.18 * aSeed.z) + aSeed.y * rise, rise);
         vec3 p = vec3((aSeed.x - 0.5) * 14.0 + sin(tm * 0.6 + aSeed.y * 9.0) * 0.25,
-                      y, 1.2 - aSeed.z * 18.0 + cos(tm * 0.4 + aSeed.x * 7.0) * 0.2);
+                      y, 2.4 - aSeed.z * 19.0 + cos(tm * 0.4 + aSeed.x * 7.0) * 0.2);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = (0.025 + 0.035 * aSeed.w) * uPxPerWorld / -mv.z;
@@ -310,6 +299,212 @@ export function buildWorld(scene, shared) {
         gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * a, a);
       }`,
   })), -8);
+
+  // ---------- light shafts from the eclipse
+  const shafts = add(new Mesh(new PlaneGeometry(40, 16), new ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    vertexShader: worldVertex,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform float uTime, uShimmer, uGround;
+      varying vec3 vWorld;
+      void main() {
+        float tm = uTime * uShimmer;
+        vec3 src = uSunDir * 40.0;
+        vec2 d = vWorld.xy - src.xy * (vWorld.z / src.z);
+        float ang = atan(d.x, -d.y);
+        float r = length(d);
+        float beams = smoothstep(0.45, 0.85, fbm1(ang * 22.0 + tm * 0.04)) * smoothstep(0.55, 0.9, fbm1(ang * 7.0 - tm * 0.025 + 5.0));
+        float a = beams * exp(-r * 0.09) * smoothstep(uGround - 0.2, uGround + 2.5, vWorld.y) * 0.16;
+        gl_FragColor = vec4(vec3(0.95, 0.68, 0.32) * a, a);
+      }`,
+  })), -7);
+  shafts.position.set(0, GROUND + 7, -6);
+
+  // ---------- ash drifting down, soft and out of focus near the camera
+  const ashN = 500;
+  const ashSeed = new Float32Array(ashN * 4);
+  for (let i = 0; i < ashN * 4; i++) ashSeed[i] = rnd();
+  const ag = new BufferGeometry();
+  ag.setAttribute('position', new BufferAttribute(new Float32Array(ashN * 3), 3));
+  ag.setAttribute('aSeed', new BufferAttribute(ashSeed, 4));
+  add(new Points(ag, new ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+    vertexShader: /* glsl */ `
+      uniform float uTime, uShimmer, uPxPerWorld, uGround;
+      attribute vec4 aSeed;
+      varying float vA;
+      varying float vSoft;
+      void main() {
+        float tm = uTime * uShimmer + aSeed.w * 300.0;
+        float span = 5.0;
+        float y = uGround + span - mod(tm * (0.03 + 0.05 * aSeed.z) + aSeed.y * span, span);
+        vec3 p = vec3((aSeed.x - 0.5) * 12.0 + sin(tm * 0.3 + aSeed.y * 20.0) * 0.4, y,
+                      2.6 - aSeed.z * 14.0 + sin(tm * 0.2 + aSeed.x * 9.0) * 0.3);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float dist = -mv.z;
+        vSoft = smoothstep(2.2, 0.6, dist);                      // close ones blur into bokeh
+        gl_PointSize = min((0.012 + 0.012 * aSeed.w + vSoft * 0.06) * uPxPerWorld / dist, 48.0);
+        vA = (0.35 + 0.4 * aSeed.w) * (1.0 - 0.75 * vSoft) * smoothstep(span, span - 0.5, y - uGround) * smoothstep(0.0, 0.3, y - uGround);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vA;
+      varying float vSoft;
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float a = mix(exp(-dot(c, c) * 4.0), smoothstep(1.0, 0.8, length(c)) * 0.5, vSoft) * vA;
+        gl_FragColor = vec4(vec3(0.7, 0.74, 0.85) * a, a);
+      }`,
+  })), -6);
+
+  // ---------- the crowd: orcs in a pit in front of the stage, seen from behind.
+  // Each is one quad; its fragment shader draws the silhouette (head, ears, horns,
+  // shoulders with spiked pauldrons, arms, a torch or a spear) and lights the edges
+  // from the stage and the torches. Drawn after the performers so they stand in front.
+  const orcs = [];
+  for (let row = 0; row < 5; row++) {
+    const z = 0.35 + row * 0.24;
+    const n = 15 + row * 4;
+    for (let i = 0; i < n; i++) {
+      const spread = 1.5 + row * 0.45;
+      orcs.push([(i / (n - 1) - 0.5) * 2 * spread + (rnd() - 0.5) * 0.25, z + (rnd() - 0.5) * 0.12]);
+    }
+  }
+  orcs.sort((a, b) => a[1] - b[1]); // far first
+  const W = 1.0, H = 1.35;
+  const og = new InstancedBufferGeometry();
+  og.index = new PlaneGeometry(W, H).index;
+  const quad = new PlaneGeometry(W, H);
+  quad.translate(0, H / 2, 0);
+  og.setAttribute('position', quad.getAttribute('position'));
+  og.setAttribute('uv', quad.getAttribute('uv'));
+  og.index = quad.index;
+  const opos = new Float32Array(orcs.length * 3), oseed = new Float32Array(orcs.length * 4);
+  orcs.forEach(([x, z], i) => {
+    const seed = [rnd(), rnd(), rnd(), rnd()];
+    const scale = 0.4 + 0.12 * seed[1];
+    // heads just over the stage edge, a little below the performers' feet on screen
+    const headTop = -(0.235 + 0.03 * rnd()) * (3 - z);
+    opos.set([x, headTop - 0.84 * scale, z], i * 3);
+    oseed.set(seed, i * 4);
+  });
+  og.setAttribute('aPos', new InstancedBufferAttribute(opos, 3));
+  og.setAttribute('aSeed', new InstancedBufferAttribute(oseed, 4));
+  og.instanceCount = orcs.length;
+  add(new Mesh(og, new ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
+    vertexShader: /* glsl */ `
+      uniform float uTime, uShimmer;
+      attribute vec3 aPos;
+      attribute vec4 aSeed;
+      varying vec2 vP;
+      varying vec4 vSeed;
+      varying float vBeat;
+      void main() {
+        float tm = uTime * uShimmer;
+        float beat = abs(sin(tm * 2.6 + aSeed.x * 1.2));          // bouncing roughly together
+        vBeat = beat;
+        float s = 0.4 + 0.12 * aSeed.y;
+        vP = position.xy;
+        vSeed = aSeed;
+        vec3 p = aPos + vec3(position.xy * s, 0.0);
+        p.y += beat * 0.03 * (0.5 + aSeed.z) * s;
+        p.x += sin(tm * 0.9 + aSeed.w * 6.0) * 0.006;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: noise + /* glsl */ `
+      uniform float uTime, uShimmer;
+      varying vec2 vP;
+      varying vec4 vSeed;
+      varying float vBeat;
+      float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
+        vec2 pa = p - a, ba = b - a;
+        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+        return length(pa - ba * h) - r;
+      }
+      float sdTri(vec2 p, vec2 a, vec2 b, vec2 c) {   // signed distance to a triangle
+        vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
+        vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+        vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+        vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+        float s = sign(e0.x * e2.y - e0.y * e2.x);
+        vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+                         vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+                         vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+        return -sqrt(d.x) * sign(d.y);
+      }
+      float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+      void main() {
+        float tm = uTime * uShimmer;
+        vec2 p = vP;
+        float bulk = 0.9 + 0.25 * vSeed.z;                       // some are much broader
+        p.x /= bulk;
+        // body: broad hunched shoulders tapering down, a low head pushed forward
+        float body = length(max(abs(p - vec2(0.0, 0.32)) - vec2(0.2 - 0.06 * (0.5 - p.y), 0.3), 0.0)) - 0.09;
+        float headY = 0.7 - 0.03 * vSeed.w;
+        float head = length((p - vec2(0.0, headY)) * vec2(0.85, 1.0)) - 0.1;   // broad skull
+        float neck = sdCapsule(p, vec2(0.0, 0.6), vec2(0.0, headY), 0.11);       // thick, hunched
+        float d = smin(smin(body, neck, 0.08), head, 0.05);
+        // pointed ears
+        d = min(d, sdTri(p, vec2(-0.09, headY + 0.02), vec2(-0.21, headY + 0.08), vec2(-0.085, headY - 0.04)));
+        d = min(d, sdTri(p, vec2(0.09, headY + 0.02), vec2(0.21, headY + 0.08), vec2(0.085, headY - 0.04)));
+        // horned helmet on some
+        if (vSeed.y > 0.55) {
+          d = min(d, sdTri(p, vec2(-0.06, headY + 0.07), vec2(-0.16, headY + 0.2), vec2(-0.03, headY + 0.09)));
+          d = min(d, sdTri(p, vec2(0.06, headY + 0.07), vec2(0.16, headY + 0.2), vec2(0.03, headY + 0.09)));
+        }
+        // spiked pauldrons
+        d = min(d, length((p - vec2(-0.24, 0.6)) * vec2(1.0, 1.4)) - 0.09);
+        d = min(d, length((p - vec2(0.24, 0.6)) * vec2(1.0, 1.4)) - 0.09);
+        // arms: one or both thrown up on the beat, fists pumping
+        float pump = vBeat * 0.08;
+        float up = step(0.3, vSeed.w);
+        vec2 handR = mix(vec2(0.3, 0.2), vec2(0.34 + 0.05 * vSeed.x, 0.98 + pump), up);
+        vec2 handL = mix(vec2(-0.3, 0.2), vec2(-0.32, 0.95 + pump), step(0.7, vSeed.w));
+        vec2 elbR = mix(vec2(0.33, 0.42), vec2(0.38, 0.8), up);
+        vec2 elbL = mix(vec2(-0.33, 0.42), vec2(-0.38, 0.78), step(0.7, vSeed.w));
+        d = min(d, min(sdCapsule(p, vec2(0.23, 0.58), elbR, 0.06), sdCapsule(p, elbR, handR, 0.05)));
+        d = min(d, min(sdCapsule(p, vec2(-0.23, 0.58), elbL, 0.06), sdCapsule(p, elbL, handL, 0.05)));
+        d = min(d, length(p - handR) - 0.055);
+        d = min(d, length(p - handL) - 0.055);
+        // what the raised hand holds: a torch (lit), a spear, or nothing
+        float kind = fract(vSeed.z * 7.0 + vSeed.x * 3.0);
+        bool torch = up > 0.5 && kind < 0.32;
+        bool spear = up > 0.5 && kind > 0.72;
+        vec2 tip = handR + vec2(0.02, 0.14);
+        if (torch) d = min(d, sdCapsule(p, handR - vec2(0.0, 0.05), tip, 0.015));
+        if (spear) {
+          d = min(d, sdCapsule(p, handR - vec2(0.03, 0.25), handR + vec2(0.03, 0.4), 0.012));
+          d = min(d, sdTri(p, handR + vec2(0.0, 0.38), handR + vec2(0.06, 0.38), handR + vec2(0.04, 0.52)));
+        }
+        p.x *= bulk;
+        float aa = fwidth(d) * 1.2;
+        float a = smoothstep(aa, -aa, d);
+
+        // flame: a flickering teardrop above the torch, plus its glow
+        vec3 emit = vec3(0.0);
+        float ea = 0.0;
+        if (torch) {
+          vec2 tp = tip * vec2(bulk, 1.0);
+          vec2 q = p - tp - vec2(0.0, 0.07);
+          float fl = noise1(tm * 9.0 + vSeed.x * 50.0);
+          q.x += sin(q.y * 20.0 - tm * 12.0) * 0.012 * (q.y + 0.07) * 8.0;
+          float flame = smoothstep(0.0, -0.02, length(q * vec2(1.6, 0.8 - 0.3 * fl)) - 0.06);
+          emit = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.9, 0.6), smoothstep(0.03, 0.0, length(q + vec2(0.0, 0.03)))) * flame * 1.6;
+          float glow = exp(-length(p - tp) * 9.0) * (0.55 + 0.25 * fl);
+          emit += vec3(1.0, 0.55, 0.2) * glow * 0.5;
+          ea = max(flame, glow * 0.5);
+        }
+        // backlight: edges catch the stage and eclipse light; a hint of green skin on head and arms
+        float rim = smoothstep(-0.012, 0.0, d) * a;
+        float skin = smoothstep(0.5, 0.75, p.y) * (1.0 - step(0.55, vSeed.y) * smoothstep(0.8, 0.86, p.y));
+        vec3 rimCol = mix(vec3(0.95, 0.66, 0.3), vec3(0.45, 0.62, 0.3), skin * 0.55);
+        vec3 col = vec3(0.008, 0.009, 0.008) + rimCol * rim * (0.15 + 0.5 * smoothstep(0.3, 0.9, p.y));
+        col += vec3(0.02, 0.025, 0.02) * fbm(p * 14.0 + vSeed.xy * 9.0) * a;     // hide and leather
+        a *= smoothstep(-0.02, 0.18, vP.y);                                        // fade at the bottom
+        gl_FragColor = vec4(col * a + emit, max(a, ea));
+      }`,
+  })), 30);
 
   return {
     dispose() {
