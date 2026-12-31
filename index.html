@@ -10,14 +10,14 @@
     <meta property="og:title" content="postbag" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="splat/stage-photo.webp" />
-    <meta name="claude:search" content="A dark, edgy one-page site for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats, styled like a xeroxed night flyer. The hero is a stage photo as an oval cloud of glowing dots like a gaussian splat, in negative, with fine shiny gold lines to its centre, that tilts in 3D on hover or drag, over a giant wordmark; below are huge wide lowercase section titles for sound, music, live shows, press and booking, a full-bleed violet band of reach figures, in black, bone white, teal, violet and red; the hero photo is shown in negative." />
+    <meta name="claude:search" content="A dark, edgy one-page site for postbag, a Brooklyn duo mixing hip-hop, Carnatic vocals and lo-fi beats, styled like a xeroxed night flyer. The hero is a stage photo as an oval cloud of glowing dots like a gaussian splat, in negative, with fine shiny gold lines to its centre, that tilts in 3D on hover or drag, over a giant wordmark; below are huge wide capital section titles: who, listen, see (live shows), press and booking, a full-bleed violet band of reach figures, in black, bone white, teal, violet and red; the hero photo is shown in negative." />
     <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='16' r='7' fill='%2340d8c4'/%3E%3Ccircle cx='21' cy='16' r='7' fill='%239b87f5' fill-opacity='.85'/%3E%3C/svg%3E" />
     <style>
       /*
         VOICE   quiet, nocturnal, a bit dangerous; very few words
         IDEA    a night flyer: xeroxed black, one photo coming apart into light
-        COLOUR  true black and bone white, saturated teal + violet, red as the one sharp mark;
+        COLOUR  true black and bone white, deep teal + deep violet, red as the one sharp mark;
                 the hero's point cloud shows the photo in negative
         TYPE    Archivo (self-hosted, one variable file): expanded black for titles,
                 condensed for dates and labels, regular for reading
@@ -36,9 +36,10 @@
         --ink: #f3f2ec;
         --muted: #a6a6ae;
         --dim: #6e6e77;
-        --teal: #00e6c3;
-        --violet: #8b5cff;
-        --blue: #00e6c3;
+        --teal: #00a88f;
+        --violet: #5a2ee0;
+        --violet-text: #8463f0;  /* the violet, lifted just enough to read as small text on black */
+        --blue: #00a88f;
         --red: #ff2e1f;
         --sans: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       }
@@ -68,7 +69,7 @@
         border-bottom: 1px solid var(--line);
       }
       .mark { font-stretch: 125%; font-weight: 900; letter-spacing: -0.04em; text-decoration: none; font-size: 20px; }
-      nav { display: flex; gap: clamp(12px, 3vw, 30px); font-size: 16px; font-stretch: 62%; font-weight: 600; color: var(--muted); text-transform: lowercase; }
+      nav { display: flex; gap: clamp(12px, 3vw, 30px); font-size: 16px; font-stretch: 62%; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
       nav a { text-decoration: none; }
 
       /* hero */
@@ -94,11 +95,11 @@
       main > section { max-width: 1080px; margin: 0 auto; padding: 72px max(5vw, 20px); border-top: 1px solid var(--line); }
       main > section > * { max-width: 680px; }
       @media (min-width: 900px) {
-        main > section { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 48px; align-items: start; }
+        main > section { display: grid; grid-template-columns: 340px minmax(0, 1fr); column-gap: 40px; align-items: start; }
         main > section > * { grid-column: 2; }
         main > section > h2 { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: 84px; }
       }
-      h2 { margin: 0 0 28px; font-size: clamp(40px, 6vw, 60px); color: var(--ink); text-transform: lowercase;
+      h2 { margin: 0 0 28px; font-size: clamp(38px, 5vw, 50px); color: var(--ink); text-transform: uppercase;
            font-stretch: 125%; font-weight: 900; letter-spacing: -0.04em; line-height: .9; }
       h2::after { content: '.'; color: var(--red); }
       .lede { margin: 0; font-size: clamp(28px, 4.2vw, 44px); line-height: 1; letter-spacing: -0.03em; font-stretch: 125%; font-weight: 800; text-wrap: balance; }
@@ -151,13 +152,13 @@
       .shows-head { margin: 48px 0 10px; }
 
       /* reach: the one full-bleed colour band */
-      .reach { background: var(--violet); color: #000; padding: clamp(40px, 6vw, 72px) max(5vw, 20px); }
+      .reach { background: var(--violet); color: var(--ink); padding: clamp(40px, 6vw, 72px) max(5vw, 20px); }
       .reach > div { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 28px 40px; align-items: end; }
       .reach b { display: block; font-size: clamp(56px, 9vw, 104px); }
       .reach q { display: block; font-size: clamp(22px, 2.6vw, 30px); font-stretch: 112%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
       .reach span { display: block; margin-top: 8px; font-size: 15px; font-weight: 500; }
-      .reach a { text-decoration-color: #000; }
-      .reach a:hover { color: #fff; text-decoration-color: #fff; }
+      .reach a { text-decoration-color: var(--ink); }
+      .reach a:hover { color: #000; text-decoration-color: #000; }
       .socials { margin-top: 32px; }
       .m0 { margin: 0; }
       .nw { white-space: nowrap; }
@@ -166,9 +167,9 @@
       .members { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; margin-top: 44px; }
       .member { border-top: 3px solid var(--c, var(--teal)); padding-top: 16px; }
       .member h3 { font-size: 26px; font-stretch: 125%; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 2px; }
-      .member:nth-child(2) { --c: var(--violet); }
+      .member:nth-child(2) { --c: var(--violet); --ct: var(--violet-text); }
       .member h3 a { text-decoration: none; }
-      .member .role { color: var(--c, var(--teal)); font-size: 16px; font-stretch: 62%; font-weight: 600; margin: 0 0 10px; }
+      .member .role { color: var(--ct, var(--teal)); font-size: 16px; font-stretch: 62%; font-weight: 600; margin: 0 0 10px; }
       .member p { margin: 0; }
 
       /* press kit */
@@ -255,9 +256,9 @@
     <header class="top">
       <a class="mark" href="#">postbag</a>
       <nav aria-label="Sections">
-        <a href="#sound">Sound</a>
-        <a href="#music">Music</a>
-        <a href="#live">Live</a>
+        <a href="#who">Who</a>
+        <a href="#listen">Listen</a>
+        <a href="#see">See</a>
         <a href="#press">Press</a>
         <a href="#contact">Booking</a>
       </nav>
@@ -279,11 +280,11 @@
     <main>
       <!-- ============================================================
            EDIT BELOW. Everything here is plain HTML. Sections:
-           Sound, Music, Live (with past shows), Press, Booking.
+           Who, Listen, See (live session and past shows), Press, Booking.
            ============================================================ -->
 
-      <section id="sound" class="sound">
-        <h2>Sound</h2>
+      <section id="who" class="sound">
+        <h2>Who</h2>
         <p class="lede">In pursuit of the sound.</p>
         <p>postbag is MUUNJI and os.10, a Brooklyn duo by way of Texas. They started out as roommates in Seattle and now make music between the New York and Dallas scenes, where centuries-old Carnatic vocal traditions meet dusty SP-404 beats, analog synthesizers and late-night jazz harmony.</p>
         <p>Built on tactile hardware and deep musical lineage, the music trades polish for warmth, grit and human imperfection: the crate-digging spirit of classic LA beat scenes next to the meditative depth of South Indian raga.</p>
@@ -303,8 +304,8 @@
         </div>
       </section>
 
-      <section id="music">
-        <h2>Music</h2>
+      <section id="listen">
+        <h2>Listen</h2>
         <p class="sub">New here? Start with SWORDSEER, the 2025 EP.</p>
         <!-- One <li> per release. Covers live in public/music/ (112×112 webp). -->
         <ul class="rows">
@@ -317,8 +318,8 @@
         </ul>
       </section>
 
-      <section id="live">
-        <h2>Live</h2>
+      <section id="see">
+        <h2>See</h2>
         <a class="feature" href="https://youtu.be/0cv5-zZvD-M" aria-label="Watch live @ [the] p[art]y vol. 5 on YouTube">
           <img src="live/vol5.webp" width="960" height="540" alt="MUUNJI singing on a Williamsburg rooftop with drums and guitar" loading="lazy">
         </a>
