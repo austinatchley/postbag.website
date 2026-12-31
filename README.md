@@ -2,10 +2,17 @@
 
 The postbag landing page: one `index.html`, with a splat-portrait hero.
 
-## Editing the page
-All text lives in `index.html` between the `EDIT BELOW` comment and the footer: plain HTML,
-no build knowledge needed. Colours are the CSS variables at the top of the `<style>` block.
-The hero photo is the `<splat-portrait>` element at the top of `<body>`.
+## Editing the pages
+Two pages, both plain HTML between the `EDIT BELOW` comment and the footer:
+- `index.html`, the home page: hero, the current release (the "New single" link under the tagline),
+  About, Listen, See (live session and upcoming shows) and Contact. The upcoming-shows block stays hidden
+  until you add a row to its list.
+- `press.html`, the press kit: bios in three lengths, members, photos, selected past shows, reach figures,
+  the technical rider and contacts. Member bios and contacts appear on both pages: keep them in step.
+
+Shared styles live in `src/site.css` (colours are the CSS variables at the top). The press page's
+tabs, copy, rider printing and photo zip live in `src/press.js`.
+The hero photo is the `<splat-portrait>` element in `index.html`.
 
 ## Deploying
 Every push to `main` builds and publishes to GitHub Pages (`.github/workflows/deploy.yml`).
