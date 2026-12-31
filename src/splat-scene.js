@@ -8,6 +8,7 @@ import {
   ShaderMaterial, TextureLoader, Texture, LinearFilter, NoColorSpace, MathUtils,
 } from 'three';
 import { buildWorld } from './splat-world.js';
+import { Portal } from './splat-portal.js';
 
 // Shared by the dots and the lines: where a dot sits, its colour and opacity.
 const common = /* glsl */ `
@@ -292,7 +293,11 @@ export class SplatScene {
     const [cols, rows] = grid(long);
     this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
     this.addLines(cols, rows, Math.round(long * 2.2), (u, v) => sample(u, v, 1) > 128, shared);
-    if (this.opts.world) this.world = buildWorld(this.scene, shared);
+    if (this.opts.world) {
+      this.world = buildWorld(this.scene, shared);
+      this.portal = new Portal(this.renderer, { reducedMotion: this.opts.reducedMotion });
+      this.resize();
+    }
   }
 
   // A sample of dots, each joined to the oval's centre by a thin line that
@@ -400,6 +405,7 @@ export class SplatScene {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    this.portal?.setSize(w, h);
     const cam = this.camera;
     cam.aspect = w / h;
     const f = this.frameRect || { x: 0, y: 0, w, h };
@@ -445,7 +451,8 @@ export class SplatScene {
       d * Math.cos(this.yaw) * Math.cos(this.pitch),
     );
     this.camera.lookAt(0, 0, 0);
-    this.renderer.render(this.scene, this.camera);
+    if (this.portal) this.portal.render(this.scene, this.camera, t);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
@@ -456,6 +463,7 @@ export class SplatScene {
       l.material.dispose();
     }
     this.world?.dispose();
+    this.portal?.dispose();
     this.uniforms?.uColor.value.dispose();
     this.uniforms?.uDepth.value.dispose();
     this.uniforms?.uBgColor.value.dispose();
