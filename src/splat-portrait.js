@@ -20,7 +20,7 @@ import { LitElement, html, css } from 'lit';
  *   label         accessible description
  *
  * three.js is only downloaded once the element is within ~300px of the viewport.
- * Until then (and if WebGL is unavailable) the plain photo is shown.
+ * Nothing shows until then; if WebGL is unavailable the plain photo is shown instead.
  */
 export class SplatPortrait extends LitElement {
   static properties = {
@@ -59,7 +59,10 @@ export class SplatPortrait extends LitElement {
       -webkit-mask: radial-gradient(closest-side, #000 88%, transparent 99%);
       mask: radial-gradient(closest-side, #000 88%, transparent 99%);
     }
-    :host([data-state='ready']) img { opacity: 0; }
+    /* Hidden while loading so the particles are the first thing seen; only a
+       fallback when 3D can't run (no WebGL, or a load error). */
+    img { opacity: 0; }
+    :host([data-state='error']) img { opacity: 1; }
     /* The 3D canvas bleeds 20% past the photo on each side (BLEED in splat-scene.js),
        so the cloud's frayed edge and strays are never cut off by a rectangle. */
     canvas { inset: auto; top: -20%; left: -20%; width: 140%; height: 140%; cursor: grab; }

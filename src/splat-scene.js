@@ -411,11 +411,12 @@ export class SplatScene {
     if (u.uProgress.value < 1) u.uProgress.value = Math.min(1, t / 2.2);
 
     const range = MathUtils.degToRad(this.opts.range);
-    let ty, tp;
+    // Follow the pointer; when it leaves, hold the last angle (the dots breathe at rest).
     if (this.pointer) {
-      ty = this.pointer.x * range;
-      tp = -this.pointer.y * range * 0.5;
-    } else ty = tp = 0;  // at rest the camera settles front-on; the dots breathe instead
+      this.ty = this.pointer.x * range;
+      this.tp = -this.pointer.y * range * 0.5;
+    }
+    const ty = this.ty || 0, tp = this.tp || 0;
     const ease = 1 - Math.pow(0.001, 1 / 60 * 1.2); // ~smooth follow
     // Breathe only at rest: fades in after the intro, out while someone is steering.
     const breath = this.opts.reducedMotion || this.pointer || u.uProgress.value < 1 ? 0 : 1;

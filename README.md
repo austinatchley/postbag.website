@@ -59,7 +59,7 @@ Masks are optional. They keep the people crisp and stop dots from smearing betwe
 - Page JS: about 8 KB gzipped. three.js (about 134 KB gzipped) loads only when the element is near the viewport.
 - The plain photo shows until WebGL is ready, and stays if WebGL is unavailable.
 - Pixel ratio is capped at 1.5×. Rendering pauses when the element is off-screen.
-- At rest the camera settles front-on and the dots slowly breathe (expand and contract). With prefers-reduced-motion, there's no intro, shimmer or breathing.
+- When the pointer leaves, the view holds its last angle and the dots slowly breathe (expand and contract). With prefers-reduced-motion, there's no intro, shimmer or breathing.
 
 ## Source files
 - `source/`: the original photos (`original.jpg` = night, `-2` subway, `-3` rooftop, `-4` stage)
