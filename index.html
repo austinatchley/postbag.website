@@ -218,8 +218,8 @@
       .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr)); gap: 10px; }
       .photos a { position: relative; display: block; aspect-ratio: 1; overflow: hidden; transition: box-shadow .15s, transform .15s; }
       .photos a:hover { box-shadow: 6px 6px 0 var(--teal); transform: translate(-2px, -2px); }
-      .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s, filter .5s; filter: grayscale(1) contrast(1.2); }
-      .photos a:hover img { filter: contrast(1.1) saturate(1.2); }
+      .photos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
+      .photos a:hover img { transform: scale(1.04); }
       .photos span {
         position: absolute; inset: auto 0 0 0; padding: 18px 8px 6px; font-size: 12px; color: var(--ink);
         background: linear-gradient(transparent, rgb(0 0 0 / .75)); color: #fff; font-variant-numeric: tabular-nums;
@@ -399,10 +399,12 @@
             <p class="sub">Full-resolution press photos.</p>
             <!-- Add a photo: put the file in public/press/ and copy one <a> line. -->
             <div class="photos">
-              <a href="press/postbag-night.jpg" download><img src="press/thumb-night.webp" width="400" height="400" alt="postbag at night in front of tall grass" loading="lazy"><span>Night · 1600×1066</span></a>
-              <a href="press/postbag-subway.jpg" download><img src="press/thumb-subway.webp" width="400" height="400" alt="postbag on a subway platform" loading="lazy"><span>Subway · 1080×1080</span></a>
-              <a href="press/postbag-rooftop.jpg" download><img src="press/thumb-rooftop.webp" width="400" height="400" alt="postbag on a rooftop at night" loading="lazy"><span>Rooftop · 1365×2048</span></a>
-              <a href="press/postbag-stage.jpg" download><img src="press/thumb-stage.webp" width="400" height="400" alt="postbag performing on stage" loading="lazy"><span>Stage · 768×1152</span></a>
+              <a href="press/postbag-rooftop.jpg" download><img src="press/thumb-rooftop.webp" width="400" height="400" alt="Duo portrait, rooftop at night, skyline behind" loading="lazy"><span>Rooftop · 1800×2400</span></a>
+              <a href="press/postbag-rooftop-wide.jpg" download><img src="press/thumb-rooftop-wide.webp" width="400" height="400" alt="postbag smiling on a rooftop, city lights behind" loading="lazy"><span>Rooftop wide · 1600×900</span></a>
+              <a href="press/postbag-visuals.jpg" download><img src="press/thumb-visuals.webp" width="400" height="400" alt="postbag performing in front of projected visuals, Jul 25, 2026" loading="lazy"><span>Live, visuals · 3000×2000</span></a>
+              <a href="press/postbag-brick.jpg" download><img src="press/thumb-brick.webp" width="400" height="400" alt="postbag performing against a brick wall at Box of Moonlight" loading="lazy"><span>Live, brick · 1250×1875</span></a>
+              <a href="press/postbag-purple.jpg" download><img src="press/thumb-purple.webp" width="400" height="400" alt="MUUNJI and os.10 on stage in purple light at Eris Evolution" loading="lazy"><span>Live, purple · 960×1440</span></a>
+              <a href="press/postbag-crowd.jpg" download><img src="press/thumb-crowd.webp" width="400" height="400" alt="postbag on stage in purple light above the crowd at Box of Moonlight" loading="lazy"><span>Live, crowd · 1250×1667</span></a>
             </div>
             <div class="actions"><button type="button" class="btn" data-zip>Download all (.zip)</button></div>
           </div>
@@ -416,27 +418,27 @@
         <p class="sub" style="margin-top:12px">Booking, press and everything else. Based in Brooklyn, New York.</p>
         <div id="rider">
           <h3>Technical rider</h3>
-          <p class="sub">Stage plot and input list. <!-- Draft from photos of your live setup: check against your real rig. --></p>
+          <p class="sub">Stage plot (seen from the audience) and input list. <!-- Draft from photos of your live setup: check against your real rig. --></p>
           <!-- Stage plot. Positions are in a 600×300 box; audience is at the bottom. -->
-          <svg class="plot" viewBox="0 0 600 300" role="img" aria-label="Stage plot: os.10 at a table with SP-404 and synths stage left, MUUNJI with a handheld mic stage right, a wedge in front of each, power at the table.">
+          <svg class="plot" viewBox="0 0 600 300" role="img" aria-label="Stage plot, seen from the audience: os.10 behind a table with SP-404 and synths on the left, facing the audience, with power behind him; MUUNJI with a handheld mic on the right; a wedge in front of each.">
             <rect class="dotline" x="20" y="20" width="560" height="230" rx="14" stroke="var(--dim)" />
             <text x="300" y="285" text-anchor="middle">audience</text>
             <g>
-              <rect class="dotline" x="90" y="80" width="180" height="60" rx="6" stroke="var(--teal)" />
-              <text x="180" y="115" text-anchor="middle">SP-404 + synths · ch 1–6</text>
-              <circle cx="180" cy="172" r="12" fill="var(--teal)" opacity=".9" />
-              <text x="180" y="204" text-anchor="middle">os.10</text>
-              <rect x="98" y="48" width="30" height="18" rx="3" fill="none" stroke="var(--muted)" />
-              <text x="136" y="61">power</text>
+              <rect x="232" y="44" width="30" height="18" rx="3" fill="none" stroke="var(--muted)" />
+              <text x="270" y="57">power</text>
+              <circle cx="180" cy="62" r="12" fill="var(--teal)" opacity=".9" />
+              <text x="158" y="66" text-anchor="end">os.10</text>
+              <rect class="dotline" x="90" y="90" width="180" height="56" rx="6" stroke="var(--teal)" />
+              <text x="180" y="122" text-anchor="middle">SP-404 + synths · ch 1–6</text>
             </g>
             <g>
-              <circle class="dotline" cx="420" cy="172" r="30" stroke="var(--violet)" />
-              <circle cx="420" cy="172" r="12" fill="var(--violet)" opacity=".9" />
-              <text x="420" y="218" text-anchor="middle">MUUNJI · vox ch 7</text>
+              <circle class="dotline" cx="420" cy="118" r="30" stroke="var(--violet)" />
+              <circle cx="420" cy="118" r="12" fill="var(--violet)" opacity=".9" />
+              <text x="420" y="166" text-anchor="middle">MUUNJI · vox ch 7</text>
             </g>
-            <path class="dotline" d="M145 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
-            <path class="dotline" d="M385 238 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
-            <text x="300" y="236" text-anchor="middle">wedges · mix A / mix B</text>
+            <path class="dotline" d="M145 212 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
+            <path class="dotline" d="M385 212 h70 l-10 -12 h-50 z" stroke="var(--blue)" />
+            <text x="300" y="210" text-anchor="middle">wedges · mix A / mix B</text>
           </svg>
           <table class="inputs">
             <thead><tr><th>Ch</th><th>Source</th><th>Connection</th></tr></thead>
