@@ -149,6 +149,10 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+// How far the canvas extends past the element on each side, as a fraction of its
+// size. Must match the canvas inset in splat-portrait.js.
+export const BLEED = 0.2;
+
 function loadImage(src) {
   return new Promise((res, rej) => {
     const i = new Image();
@@ -230,7 +234,7 @@ export class SplatScene {
       return px[(y * c.width + x) * 4 + ch];
     };
 
-    const fov = MathUtils.degToRad(this.camera.fov);
+    const fov = MathUtils.degToRad(30); // base angle, not the (zoomed, fitted) live one
     const planeH = 2 * this.camDist * Math.tan(fov / 2) * 1.04;
     // Shared by both layers (same objects, so updates reach both).
     const shared = {
@@ -385,9 +389,12 @@ export class SplatScene {
     this.renderer.setSize(w, h, false);
     const cam = this.camera;
     cam.aspect = w / h;
-    // "cover": fill the element whatever its shape
+    // "cover": fill the element whatever its shape. The canvas bleeds BLEED past
+    // the element on every side, so zoom out by the same amount: the photo stays
+    // the element's size and the frayed edge and strays have room around it.
     const fit = this.aspect ? Math.min(1, cam.aspect / this.aspect) : 1;
-    cam.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(30) / 2) * fit));
+    const zoom = 1 + 2 * BLEED;
+    cam.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(30) / 2) * fit * zoom));
     cam.updateProjectionMatrix();
     if (this.uniforms) {
       const dpr = this.renderer.getPixelRatio();

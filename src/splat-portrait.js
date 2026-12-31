@@ -40,7 +40,7 @@ export class SplatPortrait extends LitElement {
       display: block;
       position: relative;
       aspect-ratio: var(--splat-aspect, 3 / 2);
-      contain: content;
+      contain: layout style;   /* no paint containment: the canvas bleeds outside */
       touch-action: pan-y;
       user-select: none;
       -webkit-user-select: none;
@@ -60,7 +60,9 @@ export class SplatPortrait extends LitElement {
       mask: radial-gradient(closest-side, #000 88%, transparent 99%);
     }
     :host([data-state='ready']) img { opacity: 0; }
-    canvas { cursor: grab; }
+    /* The 3D canvas bleeds 20% past the photo on each side (BLEED in splat-scene.js),
+       so the cloud's frayed edge and strays are never cut off by a rectangle. */
+    canvas { inset: auto; top: -20%; left: -20%; width: 140%; height: 140%; cursor: grab; }
     canvas:active { cursor: grabbing; }
   `;
 
