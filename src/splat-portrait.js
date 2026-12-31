@@ -55,8 +55,8 @@ export class SplatPortrait extends LitElement {
     img {
       object-fit: cover;
       transition: opacity 1.2s ease;
-      -webkit-mask: radial-gradient(ellipse at center, #000 55%, transparent 78%);
-      mask: radial-gradient(ellipse at center, #000 55%, transparent 78%);
+      -webkit-mask: radial-gradient(closest-side, #000 88%, transparent 99%);
+      mask: radial-gradient(closest-side, #000 88%, transparent 99%);
     }
     :host([data-state='ready']) img { opacity: 0; }
     canvas { cursor: grab; }

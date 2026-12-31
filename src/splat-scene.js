@@ -62,10 +62,12 @@ const vertexShader = /* glsl */ `
     float size = cell * mix(4.2, 3.4, person) * (0.7 + 0.6 * aRand.y) * (1.0 + 0.1 * br);
     gl_PointSize = size * uPxPerWorld / -mv.z;
 
-    // Fade: the frame edges, and empty dark background.
+    // Fade: outside the oval, and empty dark background.
     float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    vec2 e = smoothstep(vec2(0.0), vec2(0.1), uv) * smoothstep(vec2(1.0), vec2(0.9), uv);
-    float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e.x * e.y * t;
+    // Oval frame: dots fade out across the last ~8% inside an ellipse that fills the frame.
+    float r = length((uv - 0.5) * 2.0 * 1.08);   // 1.08: keep the curve inside the cropped view
+    float e = 1.0 - smoothstep(0.9, 0.99, r + (aRand.x - 0.5) * 0.03);
+    float a = max(person, smoothstep(0.03, 0.22, lum + d * 0.35)) * e * t;
     vColor = vec4(col * (1.0 + 0.06 * br), a);
     vPerson = person;
   }
