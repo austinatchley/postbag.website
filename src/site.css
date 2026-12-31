@@ -62,12 +62,6 @@ nav a { text-decoration: none; }
 
 /* hero */
 .hero { position: relative; display: grid; justify-items: center; padding: 20px max(4vw, 12px) 28px; overflow: clip visible; }
-.hero::before {
-  content: ''; position: absolute; inset: 0 0 25% 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(38% 45% at 32% 45%, color-mix(in srgb, var(--teal) 22%, transparent), transparent 70%),
-    radial-gradient(38% 45% at 68% 55%, color-mix(in srgb, var(--violet) 26%, transparent), transparent 70%);
-}
 .hero { isolation: isolate; background: var(--bg); }
 .stage { width: 100%; display: grid; justify-items: center; position: relative; z-index: 1; }
 splat-portrait { width: min(100%, calc(86vh * var(--splat-aspect))); }
@@ -138,15 +132,11 @@ h3 { margin: 0 0 8px; font-size: 24px; font-weight: 800; line-height: 1.1; }
 .live-meta .credits { font-size: 13px; color: var(--dim); }
 .shows-head { margin: 48px 0 10px; }
 
-/* reach: the one full-bleed colour band */
-.reach { background: var(--violet); color: var(--ink); padding: clamp(40px, 6vw, 72px) max(5vw, 20px); }
-.reach > div { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 28px 40px; align-items: end; }
-.reach b { display: block; font-size: clamp(64px, 10vw, 120px); }
-.reach q { display: block; font-size: clamp(26px, 3vw, 36px); font-weight: 800; line-height: 1.05; }
-.reach span { display: block; margin-top: 8px; font-size: 13px; }
-.reach a { text-decoration-color: var(--ink); }
-.reach .outlet { display: block; font: italic 800 clamp(30px, 3.6vw, 44px)/1.05 var(--serif); text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.reach a:hover { color: #000; text-decoration-color: #000; }
+.reach { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 28px 40px; align-items: end; }
+.reach b { display: block; font-size: clamp(54px, 7vw, 84px); line-height: 1; color: var(--ink); }
+.reach span { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.reach .outlet { display: block; white-space: nowrap; font: italic 800 clamp(24px, 2.6vw, 32px)/1.1 var(--serif); color: var(--ink); text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.reach .outlet:hover { color: var(--gold); }
 .socials { margin-top: 32px; }
 .m0 { margin: 0; }
 .nw { white-space: nowrap; }
