@@ -87,12 +87,15 @@ const vertexShader = common + /* glsl */ `
   }
 `;
 
-// Lines: a sample of dots, each tied back to the centre of the oval.
+// Lines: a sample of dots, each tied back to the centre of the oval, in shiny gold.
 const lineVertexShader = common + /* glsl */ `
   attribute float aEnd;        // 0 at the dot, 1 at the centre
+  uniform float uYaw;
   varying float vA;
   varying float vEnd;
   varying float vPerson;
+  varying float vAng;
+  varying float vSeed;
 
   void main() {
     Dot s = splat();
@@ -102,18 +105,34 @@ const lineVertexShader = common + /* glsl */ `
     vA = s.a;
     vEnd = aEnd;
     vPerson = s.person;
+    vAng = atan(s.p.y, s.p.x) + uYaw * 3.0;  // tilting turns the light across the fan
+    vSeed = aRand.z;
   }
 `;
 
 const lineFragmentShader = /* glsl */ `
   uniform float uLines;
+  uniform float uTime;
+  uniform float uShimmer;    // 0 with reduced motion: the gold stays, the light stops moving
   varying float vA;
   varying float vEnd;
   varying float vPerson;
+  varying float vAng;
+  varying float vSeed;
   void main() {
-    // Strongest at the dot, gone by the centre. Violet from the people, teal elsewhere.
-    float a = vA * uLines * pow(1.0 - vEnd, 1.6);
-    vec3 c = mix(vec3(0.0, 0.9, 0.76), vec3(0.55, 0.36, 1.0), vPerson);
+    // Gold, strongest at the dot and gone by the centre.
+    float fade = pow(1.0 - vEnd, 1.6);
+    float tm = uTime * uShimmer;
+    // A broad gleam sweeping slowly round the fan, like light on a metal sunburst...
+    float sweep = pow(0.5 + 0.5 * cos(vAng - tm * 0.5), 10.0);
+    // ...and small glints running in along each line.
+    float glint = pow(0.5 + 0.5 * sin(vEnd * 14.0 - tm * 2.2 + vSeed * 30.0), 24.0) * (1.0 - vEnd);
+    float shine = clamp(sweep * 0.7 + glint * 0.9, 0.0, 1.0);
+    vec3 deep = vec3(0.62, 0.43, 0.12);
+    vec3 gold = vec3(0.86, 0.67, 0.27);
+    vec3 hi = vec3(1.0, 0.95, 0.76);
+    vec3 c = mix(mix(deep, gold, 0.6 + 0.4 * vPerson), hi, shine);
+    float a = vA * uLines * fade * (1.0 + 0.8 * shine);
     gl_FragColor = vec4(c * a, a);
   }
 `;
@@ -228,6 +247,7 @@ export class SplatScene {
       uShimmer: { value: this.opts.reducedMotion ? 0 : 1 },
       uBreath: { value: 0 },
       uLines: { value: 0.32 },
+      uYaw: { value: 0 },
     };
     this.uniforms = shared;
     this.layers = [];
@@ -395,6 +415,7 @@ export class SplatScene {
     u.uBreath.value += (breath - u.uBreath.value) * 0.02;
     this.yaw += (ty - this.yaw) * ease;
     this.pitch += (tp - this.pitch) * ease;
+    u.uYaw.value = this.yaw;
 
     const d = this.camDist;
     this.camera.position.set(
