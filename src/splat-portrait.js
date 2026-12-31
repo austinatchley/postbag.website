@@ -114,9 +114,10 @@ export class SplatPortrait extends LitElement {
     // Mouse: follow hover. Touch/pen: follow while pressed.
     if (e.pointerType !== 'mouse' && e.buttons === 0) return;
     const r = this.getBoundingClientRect();
+    const dir = e.pointerType === 'mouse' ? 1 : -1; // touch/pen: inverted, so a drag pulls the scene the way the finger goes
     this._scene?.setPointer({
-      x: ((e.clientX - r.left) / r.width) * 2 - 1,
-      y: ((e.clientY - r.top) / r.height) * 2 - 1,
+      x: dir * (((e.clientX - r.left) / r.width) * 2 - 1),
+      y: dir * (((e.clientY - r.top) / r.height) * 2 - 1),
     });
   };
 
