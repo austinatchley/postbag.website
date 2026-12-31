@@ -5,13 +5,13 @@
 // Scale: the people are about 1.2 units tall, standing on the ground at
 // y = GROUND, around the origin; the camera orbits the origin from z = 3.
 //
-//   sky dome    eclipsed sun with a gold corona, stars, cloud bands, far ridges
+//   sky dome    DUSTY's night: a big cratered lavender moon, indigo to violet, pink wisps, far ridges
 //   ridges      two jagged silhouette walls of crags (parallax)
 //   rocks       crooked, eroded rock spires and two great crags behind the stage
-//   ground      dark stone fading into fog, a pool of gold light underfoot
+//   ground      purple grass fading into fog, a pool of light underfoot
 //   mist        drifting ground fog between the layers
-//   shafts      light falling from the eclipse through the haze
-//   embers      gold sparks rising; ash drifting down
+//   shafts      moonlight falling through the haze
+//   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
 //   crowd       a pit of orcs in front of the stage, backlit, torches up, bouncing
 import {
@@ -23,8 +23,8 @@ export const GROUND = -0.64;
 // The land lies lower: the duo stands on a raised stone stage, the crowd in a pit before it.
 const LAND = GROUND - 0.42;
 
-// Where the eclipse sits: up and a little left, behind the stage.
-const SUN = new Vector3(-0.08, 0.2, -1).normalize();
+// Where the moon sits: high and to the right, as on the DUSTY cover.
+const SUN = new Vector3(0.21, 0.16, -1).normalize();
 
 const noise = /* glsl */ `
   float hash1(float n) { return fract(sin(n) * 43758.5453); }
@@ -87,7 +87,7 @@ export function buildWorld(scene, shared) {
     uTime: shared.uTime,
     uShimmer: shared.uShimmer,
     uPxPerWorld: shared.uPxPerWorld,
-    uFog: { value: [0.055, 0.05, 0.1] },
+    uFog: { value: [0.085, 0.055, 0.14] },
     uSunDir: { value: SUN.toArray() },
     uGround: { value: LAND },
     uStage: { value: GROUND },
@@ -114,32 +114,46 @@ export function buildWorld(scene, shared) {
         float e = d.y;
         float az = atan(d.x, -d.z);
         float tm = uTime * uShimmer;
-        vec3 zen = vec3(0.006, 0.008, 0.022);
-        vec3 col = mix(uFog * 1.35, zen, smoothstep(0.0, 0.55, e));
+        vec3 zen = vec3(0.012, 0.008, 0.04);
+        vec3 col = mix(vec3(0.2, 0.11, 0.28), zen, smoothstep(-0.02, 0.6, e));   // violet horizon to indigo
 
-        // Eclipse: black disc, a thin hot ring, a gold glow and faint long rays.
+        // The moon: a big pale lavender disc with maria and a few craters, a soft halo.
         float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
-        float disc = 0.058;
+        float R = 0.12;
         vec3 sx = normalize(cross(uSunDir, vec3(0, 1, 0))), sy = cross(sx, uSunDir);
-        float around = atan(dot(d, sy), dot(d, sx));
-        float rays = pow(fbm1(around * 9.0 + tm * 0.05) * 1.25, 3.0);
-        float glow = exp(-max(ang - disc, 0.0) * 13.0);
-        vec3 gold = vec3(0.86, 0.6, 0.22);
-        col += gold * (glow * 0.42 + rays * exp(-max(ang - disc, 0.0) * 3.2) * 0.35) * step(disc, ang);
-        col += vec3(1.0, 0.92, 0.7) * exp(-pow((ang - disc) / 0.006, 2.0)) * 1.6;
+        vec2 mp = vec2(dot(d, sx), dot(d, sy)) / R;
+        float md = length(mp);
+        vec3 lav = vec3(0.62, 0.5, 0.86);
+        float glow = exp(-max(ang - R, 0.0) * 6.0);
+        col += lav * (glow * 0.32 + exp(-max(ang - R, 0.0) * 28.0) * 0.35);
+        if (md < 1.02) {
+          float z = sqrt(max(1.0 - md * md, 0.0));
+          vec2 sp2 = mp / (0.6 + 0.4 * z);                            // wrap the texture round the sphere
+          float maria = smoothstep(0.48, 0.68, fbm(sp2 * 1.8 + 3.0));
+          vec3 moon = vec3(0.86, 0.83, 0.93) * (0.78 + 0.3 * fbm(sp2 * 7.0)) - vec3(0.3, 0.28, 0.2) * maria;
+          for (int i = 0; i < 9; i++) {
+            float fi = float(i);
+            vec2 cc = vec2(hash1(fi * 3.1 + 1.0), hash1(fi * 7.7 + 2.0)) * 1.5 - 0.75;
+            float cr = 0.05 + 0.12 * hash1(fi * 5.3);
+            float dd = length(sp2 - cc) / cr;
+            moon *= 1.0 - 0.13 * smoothstep(1.0, 0.6, dd) + 0.05 * exp(-pow((dd - 1.0) / 0.2, 2.0));
+          }
+          moon *= 0.6 + 0.4 * z;                                      // limb darkening
+          col = mix(col, moon, smoothstep(1.0, 0.98, md));
+        }
 
-        // Stars, thinning toward the horizon and the sun.
+        // Stars, thinning toward the horizon and the moon.
         vec3 sp = d * 220.0;
         float st = hash2(floor(sp.xy) + floor(sp.z) * 13.0);
         float tw = 0.6 + 0.4 * sin(tm * 2.0 + st * 60.0);
-        col += vec3(0.75, 0.8, 1.0) * step(0.9965, st) * smoothstep(0.05, 0.35, e) * smoothstep(0.25, 0.6, ang) * tw * 0.8;
+        col += vec3(0.85, 0.8, 1.0) * step(0.9962, st) * smoothstep(0.04, 0.3, e) * smoothstep(0.3, 0.55, ang) * tw * 0.8;
 
-        // Cloud bands, lit gold near the eclipse.
+        // Pink and violet wisps, silvered near the moon.
         float n = fbm(vec2(az * 2.2 + tm * 0.006, e * 9.0));
-        float cl = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.3, 0.6, e));
-        vec3 cc = mix(vec3(0.035, 0.03, 0.06), gold * 0.65, glow * 0.9);
-        float flash = pow(max(sin(tm * 0.37) * sin(tm * 1.13 + 2.0) * sin(tm * 2.9), 0.0), 6.0) * 3.0;
-        col = mix(col, cc + vec3(0.35, 0.4, 0.6) * flash * n, cl * 0.85);
+        float cl = smoothstep(0.5, 0.8, n) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.35, 0.65, e));
+        vec3 cc2 = mix(vec3(0.26, 0.12, 0.3), vec3(0.85, 0.75, 1.0), glow * 0.8);
+        col = mix(col, cc2, cl * 0.6);
+        vec3 gold = lav;
 
         // Far ridges at infinity (the near ones are real geometry, for parallax).
         float r1 = 0.03 + skyline(az * 9.0, 4.0, 0.0) * 0.03;
@@ -166,7 +180,7 @@ export function buildWorld(scene, shared) {
           float edge = smoothstep(0.12, 0.0, h - vWorld.y);          // lit rim along the top
           vec3 dir = normalize(vWorld - cameraPosition);
           float toward = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 18.0);
-          vec3 c = vec3(0.02, 0.02, 0.035) + vec3(0.9, 0.62, 0.25) * edge * (0.15 + 0.9 * toward);
+          vec3 c = vec3(0.03, 0.02, 0.05) + vec3(0.68, 0.6, 0.92) * edge * (0.15 + 0.9 * toward);
           c += vec3(0.02, 0.025, 0.04) * fbm(vWorld.xy * 1.3);
           gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.045), 1.0);
         }`,
@@ -186,9 +200,12 @@ export function buildWorld(scene, shared) {
         vec2 p = vWorld.xz;
         float n = fbm(p * 1.4);
         float n2 = fbm(p * 0.25 + 9.0);
-        vec3 c = vec3(0.03, 0.03, 0.045) * (0.55 + 0.6 * n + 0.4 * n2);
+        // purple grass: streaky blades, lighter tips catching the moon
+        float blades = fbm(vec2(p.x * 38.0, p.y * 5.0)) * 0.7 + fbm(vec2(p.x * 90.0, p.y * 9.0)) * 0.3;
+        vec3 c = vec3(0.07, 0.035, 0.11) * (0.5 + 0.6 * n + 0.4 * n2) * (0.6 + 0.8 * blades);
+        c += vec3(0.25, 0.16, 0.4) * smoothstep(0.62, 0.8, blades) * 0.25;
         float pool = exp(-length(p - vec2(0.0, 0.1)) * 1.1);
-        c += vec3(0.85, 0.6, 0.25) * pool * 0.22;
+        c += vec3(0.85, 0.6, 0.25) * pool * 0.12;
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.06), 1.0);
       }`,
   }));
@@ -226,9 +243,9 @@ export function buildWorld(scene, shared) {
         float sideSun = smoothstep(0.0, -1.0, sign(dx) * sign(-uSunDir.x)) ;  // the edge facing the sun
         float grain = fbm(vec2(vUv.x * 9.0, y * 26.0) + uSeed);
         float cracks = smoothstep(0.5, 0.56, fbm(vec2(vUv.x * 4.0, y * 9.0) + uSeed * 3.0));
-        vec3 c = vec3(0.032, 0.032, 0.045) * (0.55 + 0.8 * grain) - 0.015 * cracks;
+        vec3 c = vec3(0.04, 0.03, 0.06) * (0.55 + 0.8 * grain) - 0.015 * cracks;
         c += vec3(0.07, 0.1, 0.13) * (0.3 + 0.7 * (1.0 - abs(dx) / max(w, 1e-3))) * 0.35;   // cold sheen
-        c += vec3(0.9, 0.6, 0.25) * edge * (0.25 + 0.55 * sideSun);                          // gold rim
+        c += vec3(0.68, 0.6, 0.92) * edge * (0.25 + 0.55 * sideSun);                         // moonlit rim
         c *= 0.4 + 0.6 * smoothstep(uGround, uGround + 1.4, vWorld.y);                      // mist at the foot
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.055), 1.0);
       }`,
@@ -263,7 +280,7 @@ export function buildWorld(scene, shared) {
           float n = fbm(vec2(vWorld.x * 0.35 + tm * 0.04 * uDir + uZ, vWorld.y * 1.1 - tm * 0.02));
           float h = vWorld.y - uGround;
           float a = smoothstep(0.3, 0.8, n) * smoothstep(1.7, 0.05, h) * smoothstep(0.0, 0.12, h) * 0.42;
-          vec3 c = vec3(0.34, 0.4, 0.52);
+          vec3 c = vec3(0.45, 0.36, 0.6);
           gl_FragColor = vec4(c * a, a);
         }`,
     })), -9);
@@ -300,11 +317,11 @@ export function buildWorld(scene, shared) {
       void main() {
         vec2 c = gl_PointCoord * 2.0 - 1.0;
         float a = exp(-dot(c, c) * 3.0) * vA;
-        gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * a, a);
+        gl_FragColor = vec4(mix(vec3(0.85, 0.7, 1.0), vec3(1.0, 0.6, 0.85), vA) * a, a);   // dusty motes
       }`,
   })), -8);
 
-  // ---------- light shafts from the eclipse
+  // ---------- moonlight shafts
   const shafts = add(new Mesh(new PlaneGeometry(40, 16), new ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
     vertexShader: worldVertex,
@@ -319,7 +336,7 @@ export function buildWorld(scene, shared) {
         float r = length(d);
         float beams = smoothstep(0.45, 0.85, fbm1(ang * 22.0 + tm * 0.04)) * smoothstep(0.55, 0.9, fbm1(ang * 7.0 - tm * 0.025 + 5.0));
         float a = beams * exp(-r * 0.09) * smoothstep(uGround - 0.2, uGround + 2.5, vWorld.y) * 0.16;
-        gl_FragColor = vec4(vec3(0.95, 0.68, 0.32) * a, a);
+        gl_FragColor = vec4(vec3(0.66, 0.6, 0.92) * a, a);
       }`,
   })), -7);
   shafts.position.set(0, GROUND + 7, -6);
@@ -610,7 +627,7 @@ export function buildWorld(scene, shared) {
           emit += vec3(1.0, 0.55, 0.2) * glow * 0.5;
           ea = max(flame, glow * 0.5);
         }
-        // backlight: edges catch the stage and eclipse light; a hint of green skin on head and arms
+        // backlight: edges catch the stage and moonlight; a hint of green skin on head and arms
         float rim = smoothstep(-0.012, 0.0, d) * a;
         float skin = smoothstep(0.5, 0.75, p.y) * (1.0 - step(0.55, vSeed.y) * smoothstep(0.8, 0.86, p.y));
         vec3 rimCol = mix(vec3(0.95, 0.66, 0.3), vec3(0.45, 0.62, 0.3), skin * 0.55);
