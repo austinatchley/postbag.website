@@ -39,7 +39,9 @@ fantasy world that covers the whole hero: the night from the DUSTY cover (a big 
 moon, indigo sky, pink wisps, purple grass), jagged ridges and crooked rock spires, moonlight shafts,
 ground mist, rising dust motes, falling ash,
 a raised stone stage with a glowing rune circle and two fire braziers,
-and a crowd of orcs in a pit in front of the stage, backlit, torches up, bouncing on the beat.
+and a crowd of orcs in a pit in front of the stage. The orcs are drawn like the ARBORETUM cover's
+engraving (grey tones, ink outlines, hatching, thin moonlit rims) and animate on a shared 90 bpm beat
+through keyframed poses: fist pumps, open hands swaying overhead, headbanging, torch-waving and clapping.
 The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
 ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
 oval opening with a wobbling, faintly glowing rim. It lives in `src/splat-world.js`
