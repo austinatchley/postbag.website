@@ -6,8 +6,10 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Points, LineSegments, BufferGeometry, BufferAttribute,
   ShaderMaterial, TextureLoader, Texture, LinearFilter, NoColorSpace, MathUtils,
+  Mesh, PlaneGeometry, AdditiveBlending,
 } from 'three';
 import { buildWorld } from './splat-world.js';
+import { Portal } from './splat-portal.js';
 
 // Shared by the dots and the lines: where a dot sits, its colour and opacity.
 const common = /* glsl */ `
@@ -292,11 +294,59 @@ export class SplatScene {
     const [cols, rows] = grid(long);
     this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
     this.addLines(cols, rows, Math.round(long * 2.2), (u, v) => sample(u, v, 1) > 128, shared);
-    if (this.opts.world) this.world = buildWorld(this.scene, shared);
+    this.addCore(shared);
+    if (this.opts.world) {
+      this.world = buildWorld(this.scene, shared);
+      this.portal = new Portal(this.renderer, { reducedMotion: this.opts.reducedMotion });
+      this.resize();
+    }
   }
 
   // A sample of dots, each joined to the oval's centre by a thin line that
   // fades out on the way in. People get about three times as many lines.
+  // The gold light where the lines meet: a hot core, a soft halo and faint cross-shaped
+  // glints, on a camera-facing quad. It breathes with the dots (the same rhythm and the
+  // same drift back that the lines' meeting point follows), glows steadily while someone
+  // steers, and fades in with the intro.
+  addCore(shared) {
+    const core = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
+      uniforms: shared,
+      transparent: true, depthTest: false, depthWrite: false, blending: AdditiveBlending, premultipliedAlpha: true,
+      vertexShader: /* glsl */ `
+        uniform float uTime, uBreath;
+        varying vec2 vUv;
+        void main() {
+          vUv = position.xy;
+          float br = uBreath * sin(uTime * 1.15);
+          vec4 mv = modelViewMatrix * vec4(0.0, 0.0, -0.25 - 0.05 * br, 1.0);
+          mv.xy += position.xy * 0.42;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime, uBreath, uShimmer, uProgress;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv);
+          float beat = sin(uTime * 1.15);
+          float pulse = 0.82 + 0.18 * beat * max(uBreath, 0.35 * uShimmer);
+          float tw = 0.9 + 0.1 * sin(uTime * 7.3 * uShimmer);                  // a faint shimmer
+          float core = exp(-r * r * 260.0 / pulse);
+          float halo = exp(-r * r * 11.0 / pulse) * 0.5 + exp(-r * 4.5) * 0.12;
+          vec2 a = abs(vUv);
+          float glint = (exp(-a.y * 90.0) * exp(-a.x * 3.2) + exp(-a.x * 110.0) * exp(-a.y * 4.5) * 0.6) * 0.3 * tw;
+          vec3 gold = vec3(1.0, 0.74, 0.32);
+          vec3 c = gold * (halo + glint) * pulse + mix(gold, vec3(1.0, 0.93, 0.75), 0.45) * core * 1.3;
+          float fade = smoothstep(1.0, 0.6, r) * smoothstep(0.5, 1.0, uProgress);
+          c *= fade;
+          gl_FragColor = vec4(c, min(max(c.r, max(c.g, c.b)), 1.0));   // premultiplied, added
+        }`,
+    }));
+    core.renderOrder = 0.5; // behind the people's dots (1), so their bodies cover it
+    core.frustumCulled = false;
+    this.scene.add(core);
+    this.layers.push(core);
+  }
+
   addLines(cols, rows, count, isPerson, shared) {
     const picks = [];
     const base = count / (cols * rows);
@@ -400,6 +450,7 @@ export class SplatScene {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    this.portal?.setSize(w, h);
     const cam = this.camera;
     cam.aspect = w / h;
     const f = this.frameRect || { x: 0, y: 0, w, h };
@@ -445,7 +496,8 @@ export class SplatScene {
       d * Math.cos(this.yaw) * Math.cos(this.pitch),
     );
     this.camera.lookAt(0, 0, 0);
-    this.renderer.render(this.scene, this.camera);
+    if (this.portal) this.portal.render(this.scene, this.camera, t);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
@@ -456,6 +508,7 @@ export class SplatScene {
       l.material.dispose();
     }
     this.world?.dispose();
+    this.portal?.dispose();
     this.uniforms?.uColor.value.dispose();
     this.uniforms?.uDepth.value.dispose();
     this.uniforms?.uBgColor.value.dispose();

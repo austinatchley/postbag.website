@@ -35,10 +35,16 @@ as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 
 ## The world (`world` and `fill`)
 On the home page the portrait has `world fill=".hero"`: only the people and their gear are drawn
 (the people mask in the depth map, plus anything near the camera), standing in a procedural dark
-fantasy world that covers the whole hero: an eclipsed sun with a gold corona and lightning in the
-clouds, jagged ridges and crooked rock spires, light shafts, ground mist, rising embers, falling ash,
+fantasy world that covers the whole hero: the night from the DUSTY cover (a big cratered lavender
+moon, indigo sky, pink wisps, purple grass), jagged ridges and crooked rock spires, moonlight shafts,
+ground mist, rising dust motes, falling ash,
 a raised stone stage with a glowing rune circle and two fire braziers,
-and a crowd of orcs in a pit in front of the stage, backlit, torches up, bouncing on the beat. It lives in `src/splat-world.js`
+and a crowd in front of the stage: the raised hands cut from the ARBORETUM cover
+(`public/splat/crowd.webp`, with the logo and advisory sticker patched out), in three rows that
+shift with the tilt and sway slowly.
+The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
+ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
+oval opening with a wobbling, faintly glowing rim. It lives in `src/splat-world.js`
 and is all shaders and simple geometry, so there is nothing extra to download. It sits in the same
 3D scene as the dots, so tilting moves the layers against each other. Remove `world` to go back to
 the photo in an oval.

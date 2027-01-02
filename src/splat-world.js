@@ -5,26 +5,26 @@
 // Scale: the people are about 1.2 units tall, standing on the ground at
 // y = GROUND, around the origin; the camera orbits the origin from z = 3.
 //
-//   sky dome    eclipsed sun with a gold corona, stars, cloud bands, far ridges
+//   sky dome    DUSTY's night: a big cratered lavender moon, indigo to violet, pink wisps, far ridges
 //   ridges      two jagged silhouette walls of crags (parallax)
 //   rocks       crooked, eroded rock spires and two great crags behind the stage
-//   ground      dark stone fading into fog, a pool of gold light underfoot
+//   ground      purple grass fading into fog, a pool of light underfoot
 //   mist        drifting ground fog between the layers
-//   shafts      light falling from the eclipse through the haze
-//   embers      gold sparks rising; ash drifting down
+//   shafts      moonlight falling through the haze
+//   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
-//   crowd       a pit of orcs in front of the stage, backlit, torches up, bouncing
+//   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
 import {
   Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
-  BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, ShaderMaterial, BackSide, AdditiveBlending, Vector3,
+  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
 // The land lies lower: the duo stands on a raised stone stage, the crowd in a pit before it.
 const LAND = GROUND - 0.42;
 
-// Where the eclipse sits: up and a little left, behind the stage.
-const SUN = new Vector3(-0.08, 0.2, -1).normalize();
+// Where the moon sits: high and to the right, as on the DUSTY cover.
+const SUN = new Vector3(0.21, 0.16, -1).normalize();
 
 const noise = /* glsl */ `
   float hash1(float n) { return fract(sin(n) * 43758.5453); }
@@ -87,7 +87,7 @@ export function buildWorld(scene, shared) {
     uTime: shared.uTime,
     uShimmer: shared.uShimmer,
     uPxPerWorld: shared.uPxPerWorld,
-    uFog: { value: [0.055, 0.05, 0.1] },
+    uFog: { value: [0.085, 0.055, 0.14] },
     uSunDir: { value: SUN.toArray() },
     uGround: { value: LAND },
     uStage: { value: GROUND },
@@ -114,32 +114,46 @@ export function buildWorld(scene, shared) {
         float e = d.y;
         float az = atan(d.x, -d.z);
         float tm = uTime * uShimmer;
-        vec3 zen = vec3(0.006, 0.008, 0.022);
-        vec3 col = mix(uFog * 1.35, zen, smoothstep(0.0, 0.55, e));
+        vec3 zen = vec3(0.012, 0.008, 0.04);
+        vec3 col = mix(vec3(0.2, 0.11, 0.28), zen, smoothstep(-0.02, 0.6, e));   // violet horizon to indigo
 
-        // Eclipse: black disc, a thin hot ring, a gold glow and faint long rays.
+        // The moon: a big pale lavender disc with maria and a few craters, a soft halo.
         float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
-        float disc = 0.058;
+        float R = 0.12;
         vec3 sx = normalize(cross(uSunDir, vec3(0, 1, 0))), sy = cross(sx, uSunDir);
-        float around = atan(dot(d, sy), dot(d, sx));
-        float rays = pow(fbm1(around * 9.0 + tm * 0.05) * 1.25, 3.0);
-        float glow = exp(-max(ang - disc, 0.0) * 13.0);
-        vec3 gold = vec3(0.86, 0.6, 0.22);
-        col += gold * (glow * 0.42 + rays * exp(-max(ang - disc, 0.0) * 3.2) * 0.35) * step(disc, ang);
-        col += vec3(1.0, 0.92, 0.7) * exp(-pow((ang - disc) / 0.006, 2.0)) * 1.6;
+        vec2 mp = vec2(dot(d, sx), dot(d, sy)) / R;
+        float md = length(mp);
+        vec3 lav = vec3(0.62, 0.5, 0.86);
+        float glow = exp(-max(ang - R, 0.0) * 6.0);
+        col += lav * (glow * 0.32 + exp(-max(ang - R, 0.0) * 28.0) * 0.35);
+        if (md < 1.02) {
+          float z = sqrt(max(1.0 - md * md, 0.0));
+          vec2 sp2 = mp / (0.6 + 0.4 * z);                            // wrap the texture round the sphere
+          float maria = smoothstep(0.48, 0.68, fbm(sp2 * 1.8 + 3.0));
+          vec3 moon = vec3(0.86, 0.83, 0.93) * (0.78 + 0.3 * fbm(sp2 * 7.0)) - vec3(0.3, 0.28, 0.2) * maria;
+          for (int i = 0; i < 9; i++) {
+            float fi = float(i);
+            vec2 cc = vec2(hash1(fi * 3.1 + 1.0), hash1(fi * 7.7 + 2.0)) * 1.5 - 0.75;
+            float cr = 0.05 + 0.12 * hash1(fi * 5.3);
+            float dd = length(sp2 - cc) / cr;
+            moon *= 1.0 - 0.13 * smoothstep(1.0, 0.6, dd) + 0.05 * exp(-pow((dd - 1.0) / 0.2, 2.0));
+          }
+          moon *= 0.6 + 0.4 * z;                                      // limb darkening
+          col = mix(col, moon, smoothstep(1.0, 0.98, md));
+        }
 
-        // Stars, thinning toward the horizon and the sun.
+        // Stars, thinning toward the horizon and the moon.
         vec3 sp = d * 220.0;
         float st = hash2(floor(sp.xy) + floor(sp.z) * 13.0);
         float tw = 0.6 + 0.4 * sin(tm * 2.0 + st * 60.0);
-        col += vec3(0.75, 0.8, 1.0) * step(0.9965, st) * smoothstep(0.05, 0.35, e) * smoothstep(0.25, 0.6, ang) * tw * 0.8;
+        col += vec3(0.85, 0.8, 1.0) * step(0.9962, st) * smoothstep(0.04, 0.3, e) * smoothstep(0.3, 0.55, ang) * tw * 0.8;
 
-        // Cloud bands, lit gold near the eclipse.
+        // Pink and violet wisps, silvered near the moon.
         float n = fbm(vec2(az * 2.2 + tm * 0.006, e * 9.0));
-        float cl = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.3, 0.6, e));
-        vec3 cc = mix(vec3(0.035, 0.03, 0.06), gold * 0.65, glow * 0.9);
-        float flash = pow(max(sin(tm * 0.37) * sin(tm * 1.13 + 2.0) * sin(tm * 2.9), 0.0), 6.0) * 3.0;
-        col = mix(col, cc + vec3(0.35, 0.4, 0.6) * flash * n, cl * 0.85);
+        float cl = smoothstep(0.5, 0.8, n) * smoothstep(0.02, 0.12, e) * (1.0 - smoothstep(0.35, 0.65, e));
+        vec3 cc2 = mix(vec3(0.26, 0.12, 0.3), vec3(0.85, 0.75, 1.0), glow * 0.8);
+        col = mix(col, cc2, cl * 0.6);
+        vec3 gold = lav;
 
         // Far ridges at infinity (the near ones are real geometry, for parallax).
         float r1 = 0.03 + skyline(az * 9.0, 4.0, 0.0) * 0.03;
@@ -166,7 +180,7 @@ export function buildWorld(scene, shared) {
           float edge = smoothstep(0.12, 0.0, h - vWorld.y);          // lit rim along the top
           vec3 dir = normalize(vWorld - cameraPosition);
           float toward = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 18.0);
-          vec3 c = vec3(0.02, 0.02, 0.035) + vec3(0.9, 0.62, 0.25) * edge * (0.15 + 0.9 * toward);
+          vec3 c = vec3(0.03, 0.02, 0.05) + vec3(0.68, 0.6, 0.92) * edge * (0.15 + 0.9 * toward);
           c += vec3(0.02, 0.025, 0.04) * fbm(vWorld.xy * 1.3);
           gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.045), 1.0);
         }`,
@@ -186,9 +200,12 @@ export function buildWorld(scene, shared) {
         vec2 p = vWorld.xz;
         float n = fbm(p * 1.4);
         float n2 = fbm(p * 0.25 + 9.0);
-        vec3 c = vec3(0.03, 0.03, 0.045) * (0.55 + 0.6 * n + 0.4 * n2);
+        // purple grass: streaky blades, lighter tips catching the moon
+        float blades = fbm(vec2(p.x * 38.0, p.y * 5.0)) * 0.7 + fbm(vec2(p.x * 90.0, p.y * 9.0)) * 0.3;
+        vec3 c = vec3(0.07, 0.035, 0.11) * (0.5 + 0.6 * n + 0.4 * n2) * (0.6 + 0.8 * blades);
+        c += vec3(0.25, 0.16, 0.4) * smoothstep(0.62, 0.8, blades) * 0.25;
         float pool = exp(-length(p - vec2(0.0, 0.1)) * 1.1);
-        c += vec3(0.85, 0.6, 0.25) * pool * 0.22;
+        c += vec3(0.85, 0.6, 0.25) * pool * 0.12;
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.06), 1.0);
       }`,
   }));
@@ -226,9 +243,9 @@ export function buildWorld(scene, shared) {
         float sideSun = smoothstep(0.0, -1.0, sign(dx) * sign(-uSunDir.x)) ;  // the edge facing the sun
         float grain = fbm(vec2(vUv.x * 9.0, y * 26.0) + uSeed);
         float cracks = smoothstep(0.5, 0.56, fbm(vec2(vUv.x * 4.0, y * 9.0) + uSeed * 3.0));
-        vec3 c = vec3(0.032, 0.032, 0.045) * (0.55 + 0.8 * grain) - 0.015 * cracks;
+        vec3 c = vec3(0.04, 0.03, 0.06) * (0.55 + 0.8 * grain) - 0.015 * cracks;
         c += vec3(0.07, 0.1, 0.13) * (0.3 + 0.7 * (1.0 - abs(dx) / max(w, 1e-3))) * 0.35;   // cold sheen
-        c += vec3(0.9, 0.6, 0.25) * edge * (0.25 + 0.55 * sideSun);                          // gold rim
+        c += vec3(0.68, 0.6, 0.92) * edge * (0.25 + 0.55 * sideSun);                         // moonlit rim
         c *= 0.4 + 0.6 * smoothstep(uGround, uGround + 1.4, vWorld.y);                      // mist at the foot
         gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.055), 1.0);
       }`,
@@ -263,7 +280,7 @@ export function buildWorld(scene, shared) {
           float n = fbm(vec2(vWorld.x * 0.35 + tm * 0.04 * uDir + uZ, vWorld.y * 1.1 - tm * 0.02));
           float h = vWorld.y - uGround;
           float a = smoothstep(0.3, 0.8, n) * smoothstep(1.7, 0.05, h) * smoothstep(0.0, 0.12, h) * 0.42;
-          vec3 c = vec3(0.34, 0.4, 0.52);
+          vec3 c = vec3(0.45, 0.36, 0.6);
           gl_FragColor = vec4(c * a, a);
         }`,
     })), -9);
@@ -300,11 +317,11 @@ export function buildWorld(scene, shared) {
       void main() {
         vec2 c = gl_PointCoord * 2.0 - 1.0;
         float a = exp(-dot(c, c) * 3.0) * vA;
-        gl_FragColor = vec4(vec3(1.0, 0.68, 0.3) * a, a);
+        gl_FragColor = vec4(mix(vec3(0.85, 0.7, 1.0), vec3(1.0, 0.6, 0.85), vA) * a, a);   // dusty motes
       }`,
   })), -8);
 
-  // ---------- light shafts from the eclipse
+  // ---------- moonlight shafts
   const shafts = add(new Mesh(new PlaneGeometry(40, 16), new ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
     vertexShader: worldVertex,
@@ -319,7 +336,7 @@ export function buildWorld(scene, shared) {
         float r = length(d);
         float beams = smoothstep(0.45, 0.85, fbm1(ang * 22.0 + tm * 0.04)) * smoothstep(0.55, 0.9, fbm1(ang * 7.0 - tm * 0.025 + 5.0));
         float a = beams * exp(-r * 0.09) * smoothstep(uGround - 0.2, uGround + 2.5, vWorld.y) * 0.16;
-        gl_FragColor = vec4(vec3(0.95, 0.68, 0.32) * a, a);
+        gl_FragColor = vec4(vec3(0.66, 0.6, 0.92) * a, a);
       }`,
   })), -7);
   shafts.position.set(0, GROUND + 7, -6);
@@ -476,155 +493,45 @@ export function buildWorld(scene, shared) {
       }`,
   })), 3);
 
-  // ---------- the crowd: orcs in a pit in front of the stage, seen from behind.
-  // Each is one quad; its fragment shader draws the silhouette (head, ears, horns,
-  // shoulders with spiked pauldrons, arms, a torch or a spear) and lights the edges
-  // from the stage and the torches. Drawn after the performers so they stand in front.
-  const orcs = [];
-  for (let row = 0; row < 5; row++) {
-    const z = 0.35 + row * 0.24;
-    const n = 15 + row * 4;
-    for (let i = 0; i < n; i++) {
-      const spread = 1.5 + row * 0.45;
-      orcs.push([(i / (n - 1) - 0.5) * 2 * spread + (rnd() - 0.5) * 0.25, z + (rnd() - 0.5) * 0.12]);
-    }
+  // ---------- the crowd, cut from the ARBORETUM cover (public/splat/crowd.webp):
+  // three rows of raised hands at different depths, so they slide against each other
+  // as the view tilts. Each row repeats the strip mirrored, from a different offset.
+  // Motion is kept slight: a slow sway, stronger toward the fingertips.
+  const crowdTex = new TextureLoader().load(new URL('splat/crowd.webp', document.baseURI).href);
+  crowdTex.wrapS = MirroredRepeatWrapping;
+  crowdTex.colorSpace = NoColorSpace;
+  crowdTex.anisotropy = 4;
+  const STRIP = 1280 / 238;                       // the image's width / height
+  // [z, top of the hands (y), height, offset, shade]
+  for (const [z, top, h, off, shade] of [[0.4, -0.38, 0.6, 0.37, 0.55], [0.85, -0.36, 0.68, 0.11, 0.75], [1.3, -0.33, 0.78, 0.63, 1.0]]) {
+    const w = 9;
+    const row = add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
+      uniforms: { ...u, uTex: { value: crowdTex }, uRepeat: { value: w / (h * STRIP) }, uOff: { value: off }, uShade: { value: shade } },
+      transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: noise + /* glsl */ `
+        uniform sampler2D uTex;
+        uniform float uTime, uShimmer, uRepeat, uOff, uShade;
+        uniform vec3 uFog;
+        varying vec2 vUv;
+        void main() {
+          float tm = uTime * uShimmer;
+          vec2 uv = vec2(vUv.x * uRepeat + uOff, vUv.y);
+          // slow sway: hands lean a little, in broad waves that drift along the row
+          float wave = fbm1(uv.x * 3.0 + tm * 0.12 + uOff * 10.0) - 0.5;
+          uv.x += wave * 0.012 * vUv.y * vUv.y;
+          uv.y -= (fbm1(uv.x * 2.0 - tm * 0.08 + 3.0) - 0.5) * 0.02 * vUv.y;
+          vec4 t = texture2D(uTex, uv);
+          float a = t.a * smoothstep(1.0, 0.9, vUv.y);                       // fade the strip's top edge
+          vec3 c = t.rgb * uShade * vec3(0.82, 0.8, 0.9);                     // moonlit grey
+          c = mix(c, uFog * 1.4, (1.0 - uShade) * 0.6);                      // back rows sink into the haze
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    })), 30);
+    row.position.set(0, top - h / 2, z);
   }
-  orcs.sort((a, b) => a[1] - b[1]); // far first
-  const W = 1.0, H = 1.35;
-  const og = new InstancedBufferGeometry();
-  og.index = new PlaneGeometry(W, H).index;
-  const quad = new PlaneGeometry(W, H);
-  quad.translate(0, H / 2, 0);
-  og.setAttribute('position', quad.getAttribute('position'));
-  og.setAttribute('uv', quad.getAttribute('uv'));
-  og.index = quad.index;
-  const opos = new Float32Array(orcs.length * 3), oseed = new Float32Array(orcs.length * 4);
-  orcs.forEach(([x, z], i) => {
-    const seed = [rnd(), rnd(), rnd(), rnd()];
-    const scale = 0.4 + 0.12 * seed[1];
-    // heads just over the stage edge, a little below the performers' feet on screen
-    const headTop = -(0.235 + 0.03 * rnd()) * (3 - z);
-    opos.set([x, headTop - 0.84 * scale, z], i * 3);
-    oseed.set(seed, i * 4);
-  });
-  og.setAttribute('aPos', new InstancedBufferAttribute(opos, 3));
-  og.setAttribute('aSeed', new InstancedBufferAttribute(oseed, 4));
-  og.instanceCount = orcs.length;
-  add(new Mesh(og, new ShaderMaterial({
-    uniforms: u, transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
-    vertexShader: /* glsl */ `
-      uniform float uTime, uShimmer;
-      attribute vec3 aPos;
-      attribute vec4 aSeed;
-      varying vec2 vP;
-      varying vec4 vSeed;
-      varying float vBeat;
-      void main() {
-        float tm = uTime * uShimmer;
-        float beat = abs(sin(tm * 2.6 + aSeed.x * 1.2));          // bouncing roughly together
-        vBeat = beat;
-        float s = 0.4 + 0.12 * aSeed.y;
-        vP = position.xy;
-        vSeed = aSeed;
-        vec3 p = aPos + vec3(position.xy * s, 0.0);
-        p.y += beat * 0.03 * (0.5 + aSeed.z) * s;
-        p.x += sin(tm * 0.9 + aSeed.w * 6.0) * 0.006;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: noise + /* glsl */ `
-      uniform float uTime, uShimmer;
-      varying vec2 vP;
-      varying vec4 vSeed;
-      varying float vBeat;
-      float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h) - r;
-      }
-      float sdTri(vec2 p, vec2 a, vec2 b, vec2 c) {   // signed distance to a triangle
-        vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
-        vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
-        vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
-        vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
-        float s = sign(e0.x * e2.y - e0.y * e2.x);
-        vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
-                         vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
-                         vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
-        return -sqrt(d.x) * sign(d.y);
-      }
-      float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
-      void main() {
-        float tm = uTime * uShimmer;
-        vec2 p = vP;
-        float bulk = 0.9 + 0.25 * vSeed.z;                       // some are much broader
-        p.x /= bulk;
-        // body: broad hunched shoulders tapering down, a low head pushed forward
-        float body = length(max(abs(p - vec2(0.0, 0.32)) - vec2(0.2 - 0.06 * (0.5 - p.y), 0.3), 0.0)) - 0.09;
-        float headY = 0.7 - 0.03 * vSeed.w;
-        float head = length((p - vec2(0.0, headY)) * vec2(0.85, 1.0)) - 0.1;   // broad skull
-        float neck = sdCapsule(p, vec2(0.0, 0.6), vec2(0.0, headY), 0.11);       // thick, hunched
-        float d = smin(smin(body, neck, 0.08), head, 0.05);
-        // pointed ears
-        d = min(d, sdTri(p, vec2(-0.09, headY + 0.02), vec2(-0.21, headY + 0.08), vec2(-0.085, headY - 0.04)));
-        d = min(d, sdTri(p, vec2(0.09, headY + 0.02), vec2(0.21, headY + 0.08), vec2(0.085, headY - 0.04)));
-        // horned helmet on some
-        if (vSeed.y > 0.55) {
-          d = min(d, sdTri(p, vec2(-0.06, headY + 0.07), vec2(-0.16, headY + 0.2), vec2(-0.03, headY + 0.09)));
-          d = min(d, sdTri(p, vec2(0.06, headY + 0.07), vec2(0.16, headY + 0.2), vec2(0.03, headY + 0.09)));
-        }
-        // spiked pauldrons
-        d = min(d, length((p - vec2(-0.24, 0.6)) * vec2(1.0, 1.4)) - 0.09);
-        d = min(d, length((p - vec2(0.24, 0.6)) * vec2(1.0, 1.4)) - 0.09);
-        // arms: one or both thrown up on the beat, fists pumping
-        float pump = vBeat * 0.08;
-        float up = step(0.3, vSeed.w);
-        vec2 handR = mix(vec2(0.3, 0.2), vec2(0.34 + 0.05 * vSeed.x, 0.98 + pump), up);
-        vec2 handL = mix(vec2(-0.3, 0.2), vec2(-0.32, 0.95 + pump), step(0.7, vSeed.w));
-        vec2 elbR = mix(vec2(0.33, 0.42), vec2(0.38, 0.8), up);
-        vec2 elbL = mix(vec2(-0.33, 0.42), vec2(-0.38, 0.78), step(0.7, vSeed.w));
-        d = min(d, min(sdCapsule(p, vec2(0.23, 0.58), elbR, 0.06), sdCapsule(p, elbR, handR, 0.05)));
-        d = min(d, min(sdCapsule(p, vec2(-0.23, 0.58), elbL, 0.06), sdCapsule(p, elbL, handL, 0.05)));
-        d = min(d, length(p - handR) - 0.055);
-        d = min(d, length(p - handL) - 0.055);
-        // what the raised hand holds: a torch (lit), a spear, or nothing
-        float kind = fract(vSeed.z * 7.0 + vSeed.x * 3.0);
-        bool torch = up > 0.5 && kind < 0.32;
-        bool spear = up > 0.5 && kind > 0.72;
-        vec2 tip = handR + vec2(0.02, 0.14);
-        if (torch) d = min(d, sdCapsule(p, handR - vec2(0.0, 0.05), tip, 0.015));
-        if (spear) {
-          d = min(d, sdCapsule(p, handR - vec2(0.03, 0.25), handR + vec2(0.03, 0.4), 0.012));
-          d = min(d, sdTri(p, handR + vec2(0.0, 0.38), handR + vec2(0.06, 0.38), handR + vec2(0.04, 0.52)));
-        }
-        p.x *= bulk;
-        float aa = fwidth(d) * 1.2;
-        float a = smoothstep(aa, -aa, d);
-
-        // flame: a flickering teardrop above the torch, plus its glow
-        vec3 emit = vec3(0.0);
-        float ea = 0.0;
-        if (torch) {
-          vec2 tp = tip * vec2(bulk, 1.0);
-          vec2 q = p - tp - vec2(0.0, 0.07);
-          float fl = noise1(tm * 9.0 + vSeed.x * 50.0);
-          q.x += sin(q.y * 20.0 - tm * 12.0) * 0.012 * (q.y + 0.07) * 8.0;
-          float flame = smoothstep(0.0, -0.02, length(q * vec2(1.6, 0.8 - 0.3 * fl)) - 0.06);
-          emit = mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.9, 0.6), smoothstep(0.03, 0.0, length(q + vec2(0.0, 0.03)))) * flame * 1.6;
-          float glow = exp(-length(p - tp) * 9.0) * (0.55 + 0.25 * fl)
-                     * smoothstep(0.5, 0.3, abs(vP.x)) * smoothstep(1.35, 1.1, vP.y);   // nothing at the quad's edge
-          emit += vec3(1.0, 0.55, 0.2) * glow * 0.5;
-          ea = max(flame, glow * 0.5);
-        }
-        // backlight: edges catch the stage and eclipse light; a hint of green skin on head and arms
-        float rim = smoothstep(-0.012, 0.0, d) * a;
-        float skin = smoothstep(0.5, 0.75, p.y) * (1.0 - step(0.55, vSeed.y) * smoothstep(0.8, 0.86, p.y));
-        vec3 rimCol = mix(vec3(0.95, 0.66, 0.3), vec3(0.45, 0.62, 0.3), skin * 0.55);
-        vec3 col = vec3(0.008, 0.009, 0.008) + rimCol * rim * (0.15 + 0.5 * smoothstep(0.3, 0.9, p.y));
-        col += vec3(0.02, 0.025, 0.02) * fbm(p * 14.0 + vSeed.xy * 9.0) * a;     // hide and leather
-        a *= smoothstep(-0.02, 0.18, vP.y);                                        // fade at the bottom
-        gl_FragColor = vec4(col * a + emit, max(a, ea));
-      }`,
-  })), 30);
 
   return {
     dispose() {
@@ -636,7 +543,7 @@ export function buildWorld(scene, shared) {
   };
 }
 
-// Small seeded random, so the ruins are laid out the same on every visit.
+// Small seeded random, so the rocks are laid out the same on every visit.
 function mulberry(a) {
   return () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
