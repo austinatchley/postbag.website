@@ -141,7 +141,18 @@
       <a href="#">Back to top</a>
     </footer>
 
+    <!-- The music player: a small pill in the bottom-left corner. One <li> per song, in play
+         order; nothing loads or plays until someone presses play. PROTOTYPE: the audio files are
+         placeholder tones until the real masters are in public/audio/ (see issue #7). -->
+    <music-player>
+      <ol>
+        <li data-src="audio/placeholder-1.mp3" data-cover="music/gelato.webp" data-note="placeholder audio">gelato</li>
+        <li data-src="audio/placeholder-2.mp3" data-cover="music/swordseer.webp" data-note="placeholder audio">ganga feat. Shuga Slim</li>
+        <li data-src="audio/placeholder-3.mp3" data-cover="music/lighter.webp" data-note="placeholder audio">lighter</li>
+      </ol>
+    </music-player>
     <script type="module" src="/src/splat-portrait.js"></script>
+    <script type="module" src="/src/music-player.js"></script>
     <script>document.getElementById('y').textContent = new Date().getFullYear();</script>
   </body>
 </html>

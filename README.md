@@ -105,3 +105,12 @@ Masks are optional. They keep the people crisp and stop dots from smearing betwe
 - The depth model itself (`.models/depth_anything_v2_vits_dynamic.onnx`, ~95 MB) is not committed. It comes from
   https://github.com/fabio-sim/Depth-Anything-ONNX/releases (v2.0.0).
 - Python: `pip install rembg[cpu] onnxruntime opencv-python-headless scipy pillow`
+
+## Music player (prototype)
+
+`<music-player>` (`src/music-player.js`) is a small pill in the bottom-left corner of the home
+page, appearing once you scroll past the hero: play/pause, the song's title, a thin gold progress line; clicking the title opens the list.
+The songs are `<li>` rows inside it in `index.html` (`data-src`, optional `data-cover` and
+`data-note`). Nothing loads or plays until someone presses play; lock-screen and media keys work.
+The audio in `public/audio/` is placeholder tones for now. Where the real files should live and
+how they stream is worked out in issue #7.
