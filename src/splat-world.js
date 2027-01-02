@@ -1,6 +1,5 @@
 // The dark fantasy world the performers stand in, drawn in the same scene as
-// the dots so it shifts with the tilt. Everything is procedural: no textures
-// or models to download.
+// the dots so it shifts with the tilt.
 //
 // Scale: the people are about 1.2 units tall, standing on the ground at
 // y = GROUND, around the origin; the camera orbits the origin from z = 3.
@@ -13,7 +12,12 @@
 //   shafts      moonlight falling through the haze
 //   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
+//   window      the ARBORETUM arch (tracery, flower panels, organ pipes) standing behind the stage
+//   horse       the DUSTY horse beside the stage, facing the duo: mane stirring, red eyes, lit cigarette
 //   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
+//
+// The window, the horse and the crowd are cut from the album covers (public/splat/*.webp);
+// the rest is procedural.
 import {
   Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
   BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, AdditiveBlending, Vector3,
@@ -99,6 +103,47 @@ export function buildWorld(scene, shared) {
     parts.push(obj);
     return obj;
   };
+
+  const textures = [];
+  const loadTex = (name) => {
+    const t = new TextureLoader().load(new URL(`splat/${name}`, document.baseURI).href);
+    t.colorSpace = NoColorSpace;
+    textures.push(t);
+    return t;
+  };
+  // A flat picture cut from a cover, standing in the world: moonlit, sunk a little into the
+  // haze by distance. `extra` is GLSL that may adjust the sample coordinates (uv) before the
+  // lookup and add light (glow) after it.
+  const card = (tex, w, h, order, { uniforms = {}, before = '', after = '', shade = [0.78, 0.76, 0.9], haze = 0.08, depth = false } = {}) => add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
+    uniforms: { ...u, uTex: { value: tex }, uShade: { value: shade }, uHaze: { value: haze }, ...uniforms },
+    transparent: true, depthWrite: false, depthTest: depth, premultipliedAlpha: true,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform sampler2D uTex;
+      uniform float uTime, uShimmer, uHaze;
+      uniform vec3 uShade;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        float tm = uTime * uShimmer;
+        vec2 uv = vUv;
+        vec3 glow = vec3(0.0);
+        ${before}
+        vec4 t = texture2D(uTex, uv);
+        vec3 c = fogged(t.rgb * uShade, length(vWorld - cameraPosition), uHaze);
+        ${after}
+        gl_FragColor = vec4(c * t.a + glow, t.a);
+      }`,
+  })), order);
+
 
   // ---------- sky dome
   add(new Mesh(new SphereGeometry(44, 48, 24), new ShaderMaterial({
@@ -378,6 +423,17 @@ export function buildWorld(scene, shared) {
       }`,
   })), -6);
 
+  // ---------- the ARBORETUM window behind the stage: the cover's arch, with its tracery,
+  // flower panels and organ pipes. Moonlit silver, the pipes breathing faintly with light.
+  const WH = 2.25, WW = WH * 152 / 360;
+  const arch = card(loadTex('window.webp'), WW, WH, -9.5, {
+    shade: [0.5, 0.48, 0.64], haze: 0.07,
+    after: /* glsl */ `
+      float lit = smoothstep(0.55, 0.95, dot(t.rgb, vec3(0.333)));
+      c += lit * vec3(0.55, 0.42, 0.75) * (0.13 + 0.07 * sin(tm * 0.6 + uv.y * 3.0)) * t.a;`,
+  });
+  arch.position.set(0, GROUND - 0.15 + WH / 2, -2.7);
+
   // ---------- the stage: a raised stone dais under the duo
   const SW = 2.9, SD = 1.7, SH = GROUND - LAND + 0.02, SZ = -0.4;
   const stage = add(new Mesh(new BoxGeometry(SW, SH, SD), new ShaderMaterial({
@@ -497,9 +553,8 @@ export function buildWorld(scene, shared) {
   // three rows of raised hands at different depths, so they slide against each other
   // as the view tilts. Each row repeats the strip mirrored, from a different offset.
   // Motion is kept slight: a slow sway, stronger toward the fingertips.
-  const crowdTex = new TextureLoader().load(new URL('splat/crowd.webp', document.baseURI).href);
+  const crowdTex = loadTex('crowd.webp');
   crowdTex.wrapS = MirroredRepeatWrapping;
-  crowdTex.colorSpace = NoColorSpace;
   crowdTex.anisotropy = 4;
   const STRIP = 1280 / 238;                       // the image's width / height
   // [z, top of the hands (y), height, offset, shade]
@@ -533,8 +588,27 @@ export function buildWorld(scene, shared) {
     row.position.set(0, top - h / 2, z);
   }
 
+  // ---------- the DUSTY horse beside the stage, facing the duo. Only its mane and tail
+  // stir; its eyes and the cigarette's ember glow, slowly.
+  const HH = 1.25, HW = HH * 446 / 435;
+  const horse = card(loadTex('horse.webp'), HW, HH, -4.5, {
+    shade: [0.86, 0.84, 0.95], haze: 0.05, depth: true, // the stage hides its legs
+    before: /* glsl */ `
+      // mane (upper left) and tail (right), in texture space
+      float mane = smoothstep(0.5, 0.62, uv.y) * smoothstep(0.55, 0.38, uv.x);
+      float tail = smoothstep(0.66, 0.74, uv.x) * smoothstep(0.2, 0.3, uv.y) * smoothstep(0.55, 0.45, uv.y);
+      float stir = mane + tail;
+      uv += stir * vec2(sin(tm * 0.7 + uv.y * 9.0), cos(tm * 0.55 + uv.x * 7.0)) * 0.006;
+      float breath = sin(tm * 0.9);
+      vec2 eye = vec2(0.413, 0.811), ember = vec2(0.527, 0.605);
+      glow += vec3(1.0, 0.12, 0.1) * exp(-dot(vUv - eye, vUv - eye) * 9000.0) * (0.45 + 0.15 * breath);
+      glow += vec3(1.0, 0.5, 0.15) * exp(-dot(vUv - ember, vUv - ember) * 5000.0) * (0.5 + 0.25 * sin(tm * 1.7 + 1.0));`,
+  });
+  horse.position.set(-1.72, LAND + HH / 2 - 0.02, -1.55);
+
   return {
     dispose() {
+      for (const t of textures) t.dispose();
       for (const p of parts) {
         p.geometry.dispose();
         p.material.dispose();

@@ -44,6 +44,9 @@ a raised stone stage with a glowing rune circle and two fire braziers,
 and a crowd in front of the stage: the raised hands cut from the ARBORETUM cover
 (`public/splat/crowd.webp`, with the logo and advisory sticker patched out), in three rows that
 shift with the tilt and sway slowly.
+Behind the stage stands the ARBORETUM arch (`public/splat/window.webp`: tracery, flower panels,
+organ pipes), and beside it, facing the duo, the DUSTY horse (`public/splat/horse.webp`), its
+mane and tail stirring, eyes and cigarette glowing.
 The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
 ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
 oval opening with a wobbling, faintly glowing rim. It lives in `src/splat-world.js`
