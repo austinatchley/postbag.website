@@ -50,7 +50,10 @@ panels, organ pipes; `public/splat/window.webp`) in the middle, its plain arches
 
 The duo shows in true colour, graded to the violet night and relit for the scene: a surface
 direction from the depth map, a dim violet ambient, the moon's cool edge from behind on the right,
-and a warm flickering fill from the gold light. A **Negative** button on the portrait fades to the
+a warm flickering fill from the gold light, the two braziers as warm flickering side lights,
+and the gold circle glowing faintly from below. In the world the people get twice the dots along
+each edge (only where they are), their depth is smoothed so the bodies aren't lumpy, and they sway
+slightly, pivoting at the feet, each at their own pace. A **Negative** button on the portrait fades to the
 inverted look.
 The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
 ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
