@@ -1,22 +1,24 @@
 // The dark fantasy world the performers stand in, drawn in the same scene as
-// the dots so it shifts with the tilt. Everything is procedural: no textures
-// or models to download.
+// the dots so it shifts with the tilt.
 //
 // Scale: the people are about 1.2 units tall, standing on the ground at
 // y = GROUND, around the origin; the camera orbits the origin from z = 3.
 //
 //   sky dome    DUSTY's night: a big cratered lavender moon, indigo to violet, pink wisps, far ridges
 //   ridges      two jagged silhouette walls of crags (parallax)
-//   rocks       crooked, eroded rock spires and two great crags behind the stage
 //   ground      purple grass fading into fog, a pool of light underfoot
 //   mist        drifting ground fog between the layers
 //   shafts      moonlight falling through the haze
 //   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
+//   arcade      the ARBORETUM arches curving around the stage, the cover's window in the middle
 //   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
+//
+// The arcade and the crowd are cut from the album covers (public/splat/*.webp);
+// the rest is procedural.
 import {
-  Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
-  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, AdditiveBlending, Vector3,
+  Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry, CircleGeometry,
+  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, DoubleSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
@@ -99,6 +101,15 @@ export function buildWorld(scene, shared) {
     parts.push(obj);
     return obj;
   };
+
+  const textures = [];
+  const loadTex = (name) => {
+    const t = new TextureLoader().load(new URL(`splat/${name}`, document.baseURI).href);
+    t.colorSpace = NoColorSpace;
+    textures.push(t);
+    return t;
+  };
+
 
   // ---------- sky dome
   add(new Mesh(new SphereGeometry(44, 48, 24), new ShaderMaterial({
@@ -213,58 +224,7 @@ export function buildWorld(scene, shared) {
   ground.position.set(0, LAND, -30);
   add(ground, -12);
 
-  // ---------- rock spires: crooked, eroded silhouettes scattered behind the stage
   const rnd = mulberry(7);
-  const rockMat = (seed, lean, width) => new ShaderMaterial({
-    uniforms: { ...u, uSeed: { value: seed }, uLean: { value: lean }, uWidth: { value: width } },
-    vertexShader: /* glsl */ `
-      varying vec3 vWorld;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }`,
-    fragmentShader: noise + fog + /* glsl */ `
-      uniform float uSeed, uLean, uWidth, uGround;
-      varying vec3 vWorld;
-      varying vec2 vUv;
-      void main() {
-        float y = vUv.y;                                   // 0 at the foot, 1 at the tip
-        // Spine wanders and leans; the body tapers, bulges and erodes along its height.
-        float spine = 0.5 + uLean * y * y + (fbm1(y * 3.0 + uSeed) - 0.5) * 0.22;
-        float w = uWidth * pow(1.0 - y, 0.55) * (0.75 + 0.5 * fbm1(y * 5.0 + uSeed * 2.0));
-        w += (fbm(vec2(y * 18.0, uSeed)) - 0.5) * 0.06 * (1.0 - y * 0.5);  // ragged edge
-        float dx = vUv.x - spine;
-        float inside = w - abs(dx);
-        if (inside < 0.0) discard;
-        float edge = smoothstep(0.035, 0.0, inside);
-        float sideSun = smoothstep(0.0, -1.0, sign(dx) * sign(-uSunDir.x)) ;  // the edge facing the sun
-        float grain = fbm(vec2(vUv.x * 9.0, y * 26.0) + uSeed);
-        float cracks = smoothstep(0.5, 0.56, fbm(vec2(vUv.x * 4.0, y * 9.0) + uSeed * 3.0));
-        vec3 c = vec3(0.04, 0.03, 0.06) * (0.55 + 0.8 * grain) - 0.015 * cracks;
-        c += vec3(0.07, 0.1, 0.13) * (0.3 + 0.7 * (1.0 - abs(dx) / max(w, 1e-3))) * 0.35;   // cold sheen
-        c += vec3(0.68, 0.6, 0.92) * edge * (0.25 + 0.55 * sideSun);                         // moonlit rim
-        c *= 0.4 + 0.6 * smoothstep(uGround, uGround + 1.4, vWorld.y);                      // mist at the foot
-        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.055), 1.0);
-      }`,
-  });
-  const rocks = [];
-  for (let i = 0; i < 22; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = -2.5 - Math.pow(rnd(), 0.8) * 22;
-    const x = side * (1.8 + rnd() * (3 + -z * 0.35));
-    const h = (1.2 + rnd() * 3.8) * (rnd() < 0.25 ? 0.45 : 1);
-    rocks.push({ x, z, h, w: h * (0.35 + rnd() * 0.35), seed: rnd() * 50, lean: (rnd() - 0.5) * 0.5 });
-  }
-  rocks.push({ x: 4.8, z: -9, h: 7.5, w: 3.2, seed: 3.3, lean: -0.18 });   // two great crags framing the view
-  rocks.push({ x: -5.6, z: -12, h: 8.5, w: 3.6, seed: 8.1, lean: 0.14 });
-  rocks.sort((a, b) => a.z - b.z);
-  for (const r of rocks) {
-    const m = add(new Mesh(new PlaneGeometry(r.w, r.h), rockMat(r.seed, r.lean, 0.42)), -10);
-    m.position.set(r.x, LAND + r.h / 2 - 0.05, r.z);
-  }
 
   // ---------- drifting ground mist, in sheets between the layers
   for (const [z, w, s] of [[-2.4, 18, 1], [-4.5, 24, -1], [-7.5, 32, 1], [-11, 42, -1], [-16, 54, 1], [-22, 70, -1]]) {
@@ -377,6 +337,74 @@ export function buildWorld(scene, shared) {
         gl_FragColor = vec4(vec3(0.7, 0.74, 0.85) * a, a);
       }`,
   })), -6);
+
+  // ---------- the ARBORETUM arcade: a curved wall of the cover's arches enclosing the back of
+  // the stage, with a stone floor at stage height running back to it. The middle bay is the
+  // cover's window (tracery, flower panels, organ pipes, moonlit silver, the pipes breathing
+  // faintly); the bays around it repeat the cover's plain arches in dark stone.
+  // Bay textures, in cover pixels: arch.webp is one bay with its pillars (175 x 360),
+  // window.webp the window alone (152 x 360), 6 px lower.
+  const BAYS = 11, AH = 1.7, BAY_W = AH * 175 / 360, AR = 2.5, AZ = -0.35; // low enough that the moon rises above
+  const arcLen = BAYS * BAY_W / AR;
+  const arcade = add(new Mesh(new CylinderGeometry(AR, AR, AH, 64, 1, true, Math.PI - arcLen / 2, arcLen), new ShaderMaterial({
+    uniforms: { ...u, uArch: { value: loadTex('arch.webp') }, uWindow: { value: loadTex('window.webp') } },
+    transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, side: DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform sampler2D uArch, uWindow;
+      uniform float uTime, uShimmer;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        float tm = uTime * uShimmer;
+        float b = vUv.x * ${BAYS}.0;
+        float bay = floor(b), x = fract(b);
+        float mid = ${(BAYS - 1) / 2}.0;
+        if (mod(bay - mid, 2.0) == 1.0) x = 1.0 - x;              // alternate bays mirror
+        vec4 t = texture2D(uArch, vec2(x, vUv.y));
+        float lum = dot(t.rgb, vec3(0.333));
+        vec3 shade = vec3(0.62, 0.58, 0.8);
+        float a = t.a;                                              // solid stone
+        vec3 c = t.rgb * shade * 1.6 + vec3(0.02, 0.018, 0.03);
+        float px = x * 175.0;
+        if (bay == mid && px > 11.5 && px < 163.5) {
+          vec2 wuv = vec2((px - 11.5) / 152.0, vUv.y + 6.0 / 360.0);
+          vec4 w = texture2D(uWindow, wuv);
+          float lit = smoothstep(0.55, 0.95, dot(w.rgb, vec3(0.333)));
+          c = mix(c, w.rgb * vec3(0.5, 0.48, 0.64) + lit * vec3(0.55, 0.42, 0.75) * (0.13 + 0.07 * sin(tm * 0.6 + wuv.y * 3.0)), w.a);
+          a = mix(a, 1.0, w.a);
+        }
+        c = fogged(c, length(vWorld - cameraPosition), 0.07);
+        gl_FragColor = vec4(c * a, a);
+      }`,
+  })), -9.5);
+  arcade.position.set(0, GROUND - 0.15 + AH / 2, AZ);
+
+  // the floor inside the arcade: worn flagstones like the stage top, just below it
+  const floorGeo = new CircleGeometry(AR, 48, Math.PI / 2 - arcLen / 2, arcLen);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floor = add(new Mesh(floorGeo, new ShaderMaterial({
+    uniforms: u,
+    vertexShader: worldVertex,
+    fragmentShader: noise + fog + /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        float g = fbm(vWorld.xz * 5.0);
+        vec2 cell = abs(fract(vWorld.xz * vec2(2.2, 2.6) + vec2(floor(vWorld.z * 2.6) * 0.5, 0.0)) - 0.5);
+        float seam = smoothstep(0.47, 0.5, max(cell.x, cell.y));
+        vec3 c = vec3(0.04, 0.038, 0.05) * (0.6 + 0.7 * g) - 0.018 * seam;
+        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.05), 1.0);
+      }`,
+  })), -5.5);
+  floor.position.set(0, GROUND - 0.004, AZ);
 
   // ---------- the stage: a raised stone dais under the duo
   const SW = 2.9, SD = 1.7, SH = GROUND - LAND + 0.02, SZ = -0.4;
@@ -497,9 +525,8 @@ export function buildWorld(scene, shared) {
   // three rows of raised hands at different depths, so they slide against each other
   // as the view tilts. Each row repeats the strip mirrored, from a different offset.
   // Motion is kept slight: a slow sway, stronger toward the fingertips.
-  const crowdTex = new TextureLoader().load(new URL('splat/crowd.webp', document.baseURI).href);
+  const crowdTex = loadTex('crowd.webp');
   crowdTex.wrapS = MirroredRepeatWrapping;
-  crowdTex.colorSpace = NoColorSpace;
   crowdTex.anisotropy = 4;
   const STRIP = 1280 / 238;                       // the image's width / height
   // [z, top of the hands (y), height, offset, shade]
@@ -535,6 +562,7 @@ export function buildWorld(scene, shared) {
 
   return {
     dispose() {
+      for (const t of textures) t.dispose();
       for (const p of parts) {
         p.geometry.dispose();
         p.material.dispose();
@@ -543,7 +571,7 @@ export function buildWorld(scene, shared) {
   };
 }
 
-// Small seeded random, so the rocks are laid out the same on every visit.
+// Small seeded random, so the scene is laid out the same on every visit.
 function mulberry(a) {
   return () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;

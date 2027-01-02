@@ -38,6 +38,7 @@ export class SplatPortrait extends LitElement {
     label: {},
     world: { type: Boolean },
     fill: {},
+    negative: { type: Boolean, reflect: true },
     _state: { state: true },
   };
 
@@ -60,7 +61,8 @@ export class SplatPortrait extends LitElement {
     }
     img {
       object-fit: cover;
-      filter: invert(1);   /* matches the cloud, which shows the photo in negative */
+      filter: none;
+      transition: opacity 1.2s ease, filter 0.6s ease;
       transition: opacity 1.2s ease;
       -webkit-mask: radial-gradient(closest-side, #000 88%, transparent 99%);
       mask: radial-gradient(closest-side, #000 88%, transparent 99%);
@@ -68,6 +70,17 @@ export class SplatPortrait extends LitElement {
     /* Hidden while loading so the particles are the first thing seen; only a
        fallback when 3D can't run (no WebGL, or a load error). */
     img { opacity: 0; }
+    :host([negative]) img { filter: invert(1); }   /* matches the cloud */
+    /* the true colour / negative toggle, top right of the photo, once there is something to show */
+    .tone {
+      position: absolute; top: 10px; right: 0; z-index: 3; display: none;
+      font: 12px/1 'Space Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .04em;
+      color: var(--muted, #b8b4ab); background: rgb(0 0 0 / .55); border: 1px solid currentColor;
+      padding: 8px 10px; cursor: pointer;
+    }
+    .tone:hover, .tone:focus-visible { color: var(--ink, #f3f1ea); }
+    .tone[aria-pressed='true'] { color: var(--gold, #d9a441); }
+    :host([data-state='ready']) .tone, :host([data-state='error']) .tone { display: block; }
     :host([data-state='error']) img { opacity: 1; }
     /* The 3D canvas bleeds 20% past the photo on each side, so the cloud's frayed edge
        and strays are never cut off by a rectangle. With fill, JS sizes it to cover that
@@ -121,6 +134,7 @@ export class SplatPortrait extends LitElement {
   updated(changed) {
     if (changed.has('label')) this.setAttribute('aria-label', this.label);
     if (changed.has('_state')) this.dataset.state = this._state;
+    if (changed.has('negative')) this._scene?.setNegative(this.negative);
   }
 
   _onMove = (e) => {
@@ -194,6 +208,7 @@ export class SplatPortrait extends LitElement {
           console.error('<splat-portrait> failed to load', err);
         },
       });
+      this._scene.setNegative(this.negative);
       this._ro = new ResizeObserver(this._layout);
       this._ro.observe(this);
       const fill = this.fill && this.closest(this.fill);
@@ -210,6 +225,8 @@ export class SplatPortrait extends LitElement {
     return html`
       <img src=${this.src} alt="" decoding="async" />
       <canvas aria-hidden="true"></canvas>
+      <button class="tone" type="button" aria-pressed=${this.negative ? 'true' : 'false'}
+        @click=${() => { this.negative = !this.negative; }}>Negative</button>
     `;
   }
 }

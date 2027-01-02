@@ -38,12 +38,20 @@ as visitors move the mouse, or drag on a phone. Built with Lit and three.js. No 
 On the home page the portrait has `world fill=".hero"`: only the people and their gear are drawn
 (the people mask in the depth map, plus anything near the camera), standing in a procedural dark
 fantasy world that covers the whole hero: the night from the DUSTY cover (a big cratered lavender
-moon, indigo sky, pink wisps, purple grass), jagged ridges and crooked rock spires, moonlight shafts,
+moon, indigo sky, pink wisps, purple grass), jagged ridges, moonlight shafts,
 ground mist, rising dust motes, falling ash,
 a raised stone stage with a glowing rune circle and two fire braziers,
 and a crowd in front of the stage: the raised hands cut from the ARBORETUM cover
 (`public/splat/crowd.webp`, with the logo and advisory sticker patched out), in three rows that
 shift with the tilt and sway slowly.
+Enclosing the back of the stage, on a stone floor, curves an arcade of the ARBORETUM arches: the cover's window (tracery, flower
+panels, organ pipes; `public/splat/window.webp`) in the middle, its plain arches
+(`public/splat/arch.webp`) repeating around it in dark stone.
+
+The duo shows in true colour, graded to the violet night and relit for the scene: a surface
+direction from the depth map, a dim violet ambient, the moon's cool edge from behind on the right,
+and a warm flickering fill from the gold light. A **Negative** button on the portrait fades to the
+inverted look.
 The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
 ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
 oval opening with a wobbling, faintly glowing rim. It lives in `src/splat-world.js`
