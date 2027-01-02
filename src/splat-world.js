@@ -12,14 +12,14 @@
 //   shafts      moonlight falling through the haze
 //   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
-//   window      the ARBORETUM arch (tracery, flower panels, organ pipes) standing behind the stage
+//   arcade      the ARBORETUM arches curving around the stage, the cover's window in the middle
 //   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
 //
-// The window and the crowd are cut from the album covers (public/splat/*.webp);
+// The arcade and the crowd are cut from the album covers (public/splat/*.webp);
 // the rest is procedural.
 import {
   Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
-  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, AdditiveBlending, Vector3,
+  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, DoubleSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
@@ -110,38 +110,6 @@ export function buildWorld(scene, shared) {
     textures.push(t);
     return t;
   };
-  // A flat picture cut from a cover, standing in the world: moonlit, sunk a little into the
-  // haze by distance. `extra` is GLSL that may adjust the sample coordinates (uv) before the
-  // lookup and add light (glow) after it.
-  const card = (tex, w, h, order, { uniforms = {}, before = '', after = '', shade = [0.78, 0.76, 0.9], haze = 0.08 } = {}) => add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
-    uniforms: { ...u, uTex: { value: tex }, uShade: { value: shade }, uHaze: { value: haze }, ...uniforms },
-    transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }`,
-    fragmentShader: noise + fog + /* glsl */ `
-      uniform sampler2D uTex;
-      uniform float uTime, uShimmer, uHaze;
-      uniform vec3 uShade;
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        float tm = uTime * uShimmer;
-        vec2 uv = vUv;
-        vec3 glow = vec3(0.0);
-        ${before}
-        vec4 t = texture2D(uTex, uv);
-        vec3 c = fogged(t.rgb * uShade, length(vWorld - cameraPosition), uHaze);
-        ${after}
-        gl_FragColor = vec4(c * t.a + glow, t.a);
-      }`,
-  })), order);
 
 
   // ---------- sky dome
@@ -422,16 +390,55 @@ export function buildWorld(scene, shared) {
       }`,
   })), -6);
 
-  // ---------- the ARBORETUM window behind the stage: the cover's arch, with its tracery,
-  // flower panels and organ pipes. Moonlit silver, the pipes breathing faintly with light.
-  const WH = 2.25, WW = WH * 152 / 360;
-  const arch = card(loadTex('window.webp'), WW, WH, -9.5, {
-    shade: [0.5, 0.48, 0.64], haze: 0.07,
-    after: /* glsl */ `
-      float lit = smoothstep(0.55, 0.95, dot(t.rgb, vec3(0.333)));
-      c += lit * vec3(0.55, 0.42, 0.75) * (0.13 + 0.07 * sin(tm * 0.6 + uv.y * 3.0)) * t.a;`,
-  });
-  arch.position.set(0, GROUND - 0.15 + WH / 2, -2.7);
+  // ---------- the ARBORETUM arcade: a curved wall of the cover's arches wrapping around the
+  // stage. The middle bay is the cover's window (tracery, flower panels, organ pipes, opaque,
+  // moonlit silver, the pipes breathing faintly); the bays around it repeat the cover's plain
+  // arches as a see-through lattice, so the moon and sky show between their lines.
+  // Bay textures, in cover pixels: arch.webp is one bay with its pillars (175 x 360),
+  // window.webp the window alone (152 x 360), 6 px lower.
+  const BAYS = 7, BAY_W = 1.094, AH = 2.28, AR = 2.5;
+  const arcLen = BAYS * BAY_W / AR;
+  const arcade = add(new Mesh(new CylinderGeometry(AR, AR, AH, 64, 1, true, Math.PI - arcLen / 2, arcLen), new ShaderMaterial({
+    uniforms: { ...u, uArch: { value: loadTex('arch.webp') }, uWindow: { value: loadTex('window.webp') } },
+    transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, side: DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: noise + fog + /* glsl */ `
+      uniform sampler2D uArch, uWindow;
+      uniform float uTime, uShimmer;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        float tm = uTime * uShimmer;
+        float b = vUv.x * ${BAYS}.0;
+        float bay = floor(b), x = fract(b);
+        float mid = ${(BAYS - 1) / 2}.0;
+        if (mod(bay - mid, 2.0) == 1.0) x = 1.0 - x;              // alternate bays mirror
+        vec4 t = texture2D(uArch, vec2(x, vUv.y));
+        float lum = dot(t.rgb, vec3(0.333));
+        vec3 shade = vec3(0.62, 0.58, 0.8);
+        float a = t.a * (0.22 + 0.78 * smoothstep(0.1, 0.3, lum));  // lattice: lines solid, gaps thin
+        vec3 c = t.rgb * shade * 1.6;
+        float px = x * 175.0;
+        if (bay == mid && px > 11.5 && px < 163.5) {
+          vec2 wuv = vec2((px - 11.5) / 152.0, vUv.y + 6.0 / 360.0);
+          vec4 w = texture2D(uWindow, wuv);
+          float lit = smoothstep(0.55, 0.95, dot(w.rgb, vec3(0.333)));
+          c = mix(c, w.rgb * vec3(0.5, 0.48, 0.64) + lit * vec3(0.55, 0.42, 0.75) * (0.13 + 0.07 * sin(tm * 0.6 + wuv.y * 3.0)), w.a);
+          a = mix(a, 1.0, w.a);
+        }
+        c = fogged(c, length(vWorld - cameraPosition), 0.07);
+        gl_FragColor = vec4(c * a, a);
+      }`,
+  })), -9.5);
+  arcade.position.set(0, GROUND - 0.15 + AH / 2, -0.35);
 
   // ---------- the stage: a raised stone dais under the duo
   const SW = 2.9, SD = 1.7, SH = GROUND - LAND + 0.02, SZ = -0.4;
