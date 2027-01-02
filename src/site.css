@@ -259,3 +259,6 @@ body::after {
 .presshead { padding: clamp(40px, 8vw, 96px) max(4vw, 12px) 24px; text-align: center; }
 .presshead .bigmark { margin: 0; }
 .presshead .tagline { margin: 10px auto 0; }
+
+/* the music player's track list is read by the component; never shown as a plain list */
+music-player:not(:defined) { display: none; }
