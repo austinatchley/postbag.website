@@ -34,11 +34,36 @@ const common = /* glsl */ `
   vec3 grade(vec3 c) {
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(l), c, 0.85);
-    c = pow(c, vec3(0.68)) * 1.25;
+    c = pow(c, vec3(0.8)) * 1.2;
     vec3 tint = mix(vec3(0.72, 0.64, 1.0), vec3(1.04, 0.97, 0.9), smoothstep(0.15, 0.75, l));
-    return clamp(c * tint + vec3(0.035, 0.025, 0.06), 0.0, 1.0);
+    return clamp(c * tint + vec3(0.015, 0.01, 0.03), 0.0, 1.0);
   }
   uniform float uWorld;       // 1: only the people and their gear, standing in the world
+
+  // Relight the people for the world: the photo's harsh front light is flattened, then
+  // they are lit again the way the scene is. A surface direction comes from the depth map
+  // (its slope; at the silhouette it turns sideways, which gives a rim). Light: a dim
+  // violet ambient, the moon from high behind on the right (a cool edge), and a warm
+  // flickering fill from the gold light between them, fading with distance.
+  vec3 relight(vec3 c, vec2 uv, vec3 p) {
+    vec2 o = uCell * 1.5;
+    float dl = texture2D(uDepth, uv - vec2(o.x, 0.0)).r, dr = texture2D(uDepth, uv + vec2(o.x, 0.0)).r;
+    float dd = texture2D(uDepth, uv - vec2(0.0, o.y)).r, du = texture2D(uDepth, uv + vec2(0.0, o.y)).r;
+    vec3 n = normalize(vec3((dl - dr) * 90.0, (dd - du) * 90.0, 1.0));
+    vec3 albedo = c / (1.0 + 0.6 * c) * 1.45;                         // the flash's hot spots softened
+    vec3 moon = normalize(vec3(0.55, 0.5, -0.45));
+    float edge = pow(1.0 - n.z, 1.5);
+    float moonlit = max(dot(n, moon), 0.0) + edge * max(dot(normalize(n.xy + 1e-4), moon.xy), 0.0) * 1.4;
+    vec3 core = vec3(0.0, 0.0, -0.25) - p;
+    float fall = 1.0 / (1.0 + dot(core, core) * 3.0);
+    float flick = 0.9 + 0.1 * sin(uTime * 9.0 * uShimmer + p.y * 3.0) * sin(uTime * 5.3 * uShimmer);
+    float warm = (0.35 + 0.65 * max(dot(n, normalize(core + vec3(0.0, 0.0, 0.4))), 0.0)) * fall * flick;
+    vec3 light = vec3(0.42, 0.4, 0.52)                             // ambient
+               + vec3(0.6, 0.62, 0.95) * moonlit * 0.5               // moon
+               + vec3(1.0, 0.62, 0.3) * warm * 0.7;                  // gold light and braziers
+    light *= mix(0.7, 1.0, smoothstep(-0.64, -0.1, p.y));            // a little darker toward the feet
+    return albedo * light;
+  }
 
   attribute vec2 aUv;
   attribute vec3 aRand;
@@ -85,8 +110,10 @@ const common = /* glsl */ `
       float gear = smoothstep(0.40, 0.47, d) * smoothstep(0.15, 0.17, uv.y) * (1.0 - smoothstep(0.78, 0.82, uv.y));
       a = max(person, gear) * t;
     }
-    // True colour, graded; or the photo's colours inverted.
-    vec3 neg = mix(grade(col), 1.0 - col, uNegative);
+    // True colour, graded (and relit, in the world); or the photo's colours inverted.
+    vec3 tc = grade(col);
+    if (uWorld > 0.5) tc = mix(tc, relight(tc, uv, p), person);
+    vec3 neg = mix(tc, 1.0 - col, uNegative);
     return Dot(p, neg * (1.0 + 0.06 * br), a, person, k, br, t);
   }
 `;

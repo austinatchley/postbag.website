@@ -6,7 +6,6 @@
 //
 //   sky dome    DUSTY's night: a big cratered lavender moon, indigo to violet, pink wisps, far ridges
 //   ridges      two jagged silhouette walls of crags (parallax)
-//   rocks       crooked, eroded rock spires and two great crags behind the stage
 //   ground      purple grass fading into fog, a pool of light underfoot
 //   mist        drifting ground fog between the layers
 //   shafts      moonlight falling through the haze
@@ -225,58 +224,7 @@ export function buildWorld(scene, shared) {
   ground.position.set(0, LAND, -30);
   add(ground, -12);
 
-  // ---------- rock spires: crooked, eroded silhouettes scattered behind the stage
   const rnd = mulberry(7);
-  const rockMat = (seed, lean, width) => new ShaderMaterial({
-    uniforms: { ...u, uSeed: { value: seed }, uLean: { value: lean }, uWidth: { value: width } },
-    vertexShader: /* glsl */ `
-      varying vec3 vWorld;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }`,
-    fragmentShader: noise + fog + /* glsl */ `
-      uniform float uSeed, uLean, uWidth, uGround;
-      varying vec3 vWorld;
-      varying vec2 vUv;
-      void main() {
-        float y = vUv.y;                                   // 0 at the foot, 1 at the tip
-        // Spine wanders and leans; the body tapers, bulges and erodes along its height.
-        float spine = 0.5 + uLean * y * y + (fbm1(y * 3.0 + uSeed) - 0.5) * 0.22;
-        float w = uWidth * pow(1.0 - y, 0.55) * (0.75 + 0.5 * fbm1(y * 5.0 + uSeed * 2.0));
-        w += (fbm(vec2(y * 18.0, uSeed)) - 0.5) * 0.06 * (1.0 - y * 0.5);  // ragged edge
-        float dx = vUv.x - spine;
-        float inside = w - abs(dx);
-        if (inside < 0.0) discard;
-        float edge = smoothstep(0.035, 0.0, inside);
-        float sideSun = smoothstep(0.0, -1.0, sign(dx) * sign(-uSunDir.x)) ;  // the edge facing the sun
-        float grain = fbm(vec2(vUv.x * 9.0, y * 26.0) + uSeed);
-        float cracks = smoothstep(0.5, 0.56, fbm(vec2(vUv.x * 4.0, y * 9.0) + uSeed * 3.0));
-        vec3 c = vec3(0.04, 0.03, 0.06) * (0.55 + 0.8 * grain) - 0.015 * cracks;
-        c += vec3(0.07, 0.1, 0.13) * (0.3 + 0.7 * (1.0 - abs(dx) / max(w, 1e-3))) * 0.35;   // cold sheen
-        c += vec3(0.68, 0.6, 0.92) * edge * (0.25 + 0.55 * sideSun);                         // moonlit rim
-        c *= 0.4 + 0.6 * smoothstep(uGround, uGround + 1.4, vWorld.y);                      // mist at the foot
-        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.055), 1.0);
-      }`,
-  });
-  const rocks = [];
-  for (let i = 0; i < 22; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = -2.5 - Math.pow(rnd(), 0.8) * 22;
-    const x = side * (1.8 + rnd() * (3 + -z * 0.35));
-    const h = (1.2 + rnd() * 3.8) * (rnd() < 0.25 ? 0.45 : 1);
-    rocks.push({ x, z, h, w: h * (0.35 + rnd() * 0.35), seed: rnd() * 50, lean: (rnd() - 0.5) * 0.5 });
-  }
-  rocks.push({ x: 4.8, z: -9, h: 7.5, w: 3.2, seed: 3.3, lean: -0.18 });   // two great crags framing the view
-  rocks.push({ x: -5.6, z: -12, h: 8.5, w: 3.6, seed: 8.1, lean: 0.14 });
-  rocks.sort((a, b) => a.z - b.z);
-  for (const r of rocks) {
-    const m = add(new Mesh(new PlaneGeometry(r.w, r.h), rockMat(r.seed, r.lean, 0.42)), -10);
-    m.position.set(r.x, LAND + r.h / 2 - 0.05, r.z);
-  }
 
   // ---------- drifting ground mist, in sheets between the layers
   for (const [z, w, s] of [[-2.4, 18, 1], [-4.5, 24, -1], [-7.5, 32, 1], [-11, 42, -1], [-16, 54, 1], [-22, 70, -1]]) {
@@ -393,8 +341,7 @@ export function buildWorld(scene, shared) {
   // ---------- the ARBORETUM arcade: a curved wall of the cover's arches enclosing the back of
   // the stage, with a stone floor at stage height running back to it. The middle bay is the
   // cover's window (tracery, flower panels, organ pipes, moonlit silver, the pipes breathing
-  // faintly); the bays around it repeat the cover's plain arches in dark stone, the moon
-  // glowing faintly through them.
+  // faintly); the bays around it repeat the cover's plain arches in dark stone.
   // Bay textures, in cover pixels: arch.webp is one bay with its pillars (175 x 360),
   // window.webp the window alone (152 x 360), 6 px lower.
   const BAYS = 11, AH = 1.7, BAY_W = AH * 175 / 360, AR = 2.5, AZ = -0.35; // low enough that the moon rises above
@@ -425,7 +372,7 @@ export function buildWorld(scene, shared) {
         vec4 t = texture2D(uArch, vec2(x, vUv.y));
         float lum = dot(t.rgb, vec3(0.333));
         vec3 shade = vec3(0.62, 0.58, 0.8);
-        float a = t.a * (0.86 + 0.14 * smoothstep(0.1, 0.3, lum));  // stone, the sky faint through it
+        float a = t.a;                                              // solid stone
         vec3 c = t.rgb * shade * 1.6 + vec3(0.02, 0.018, 0.03);
         float px = x * 175.0;
         if (bay == mid && px > 11.5 && px < 163.5) {
@@ -624,7 +571,7 @@ export function buildWorld(scene, shared) {
   };
 }
 
-// Small seeded random, so the rocks are laid out the same on every visit.
+// Small seeded random, so the scene is laid out the same on every visit.
 function mulberry(a) {
   return () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
