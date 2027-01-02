@@ -341,7 +341,7 @@ export class SplatScene {
           gl_FragColor = vec4(c, min(max(c.r, max(c.g, c.b)), 1.0));   // premultiplied, added
         }`,
     }));
-    core.renderOrder = 3; // over the lines
+    core.renderOrder = 0.5; // behind the people's dots (1), so their bodies cover it
     core.frustumCulled = false;
     this.scene.add(core);
     this.layers.push(core);
