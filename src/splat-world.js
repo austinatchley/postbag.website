@@ -13,10 +13,9 @@
 //   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
 //   window      the ARBORETUM arch (tracery, flower panels, organ pipes) standing behind the stage
-//   horse       the DUSTY horse beside the stage, facing the duo: mane stirring, red eyes, lit cigarette
 //   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
 //
-// The window, the horse and the crowd are cut from the album covers (public/splat/*.webp);
+// The window and the crowd are cut from the album covers (public/splat/*.webp);
 // the rest is procedural.
 import {
   Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
@@ -114,9 +113,9 @@ export function buildWorld(scene, shared) {
   // A flat picture cut from a cover, standing in the world: moonlit, sunk a little into the
   // haze by distance. `extra` is GLSL that may adjust the sample coordinates (uv) before the
   // lookup and add light (glow) after it.
-  const card = (tex, w, h, order, { uniforms = {}, before = '', after = '', shade = [0.78, 0.76, 0.9], haze = 0.08, depth = false } = {}) => add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
+  const card = (tex, w, h, order, { uniforms = {}, before = '', after = '', shade = [0.78, 0.76, 0.9], haze = 0.08 } = {}) => add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
     uniforms: { ...u, uTex: { value: tex }, uShade: { value: shade }, uHaze: { value: haze }, ...uniforms },
-    transparent: true, depthWrite: false, depthTest: depth, premultipliedAlpha: true,
+    transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vWorld;
@@ -587,24 +586,6 @@ export function buildWorld(scene, shared) {
     })), 30);
     row.position.set(0, top - h / 2, z);
   }
-
-  // ---------- the DUSTY horse beside the stage, facing the duo. Only its mane and tail
-  // stir; its eyes and the cigarette's ember glow, slowly.
-  const HH = 1.25, HW = HH * 446 / 435;
-  const horse = card(loadTex('horse.webp'), HW, HH, -4.5, {
-    shade: [0.86, 0.84, 0.95], haze: 0.05, depth: true, // the stage hides its legs
-    before: /* glsl */ `
-      // mane (upper left) and tail (right), in texture space
-      float mane = smoothstep(0.5, 0.62, uv.y) * smoothstep(0.55, 0.38, uv.x);
-      float tail = smoothstep(0.66, 0.74, uv.x) * smoothstep(0.2, 0.3, uv.y) * smoothstep(0.55, 0.45, uv.y);
-      float stir = mane + tail;
-      uv += stir * vec2(sin(tm * 0.7 + uv.y * 9.0), cos(tm * 0.55 + uv.x * 7.0)) * 0.006;
-      float breath = sin(tm * 0.9);
-      vec2 eye = vec2(0.413, 0.811), ember = vec2(0.527, 0.605);
-      glow += vec3(1.0, 0.12, 0.1) * exp(-dot(vUv - eye, vUv - eye) * 9000.0) * (0.45 + 0.15 * breath);
-      glow += vec3(1.0, 0.5, 0.15) * exp(-dot(vUv - ember, vUv - ember) * 5000.0) * (0.5 + 0.25 * sin(tm * 1.7 + 1.0));`,
-  });
-  horse.position.set(-1.72, LAND + HH / 2 - 0.02, -1.55);
 
   return {
     dispose() {
