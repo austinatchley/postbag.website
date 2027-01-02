@@ -13,11 +13,10 @@
 //   shafts      moonlight falling through the haze
 //   dust        lavender and pink motes rising; ash drifting down
 //   stage       a raised stone dais with a gold rune circle, braziers throwing sparks
-//   crowd       a pit of orcs before the stage: jointed, keyframed poses, drawn like an
-//               ARBORETUM engraving (grey tones, ink outlines, hatching, moonlit rims)
+//   crowd       raised hands cut from the ARBORETUM cover, in three rows, swaying slowly
 import {
   Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
-  BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, ShaderMaterial, BackSide, AdditiveBlending, Vector3,
+  BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, AdditiveBlending, Vector3,
 } from 'three';
 
 export const GROUND = -0.64;
@@ -494,244 +493,45 @@ export function buildWorld(scene, shared) {
       }`,
   })), 3);
 
-  // ---------- the crowd: orcs in a pit in front of the stage, seen from behind.
-  // Each is one quad; its fragment shader draws the silhouette (head, ears, horns,
-  // shoulders with spiked pauldrons, arms, fists, a lit torch) and lights the edges
-  // from the stage and the torches. Drawn after the performers so they stand in front.
-  const orcs = [];
-  for (let row = 0; row < 5; row++) {
-    const z = 0.35 + row * 0.24;
-    const n = 15 + row * 4;
-    for (let i = 0; i < n; i++) {
-      const spread = 1.5 + row * 0.45;
-      orcs.push([(i / (n - 1) - 0.5) * 2 * spread + (rnd() - 0.5) * 0.25, z + (rnd() - 0.5) * 0.12]);
-    }
+  // ---------- the crowd, cut from the ARBORETUM cover (public/splat/crowd.webp):
+  // three rows of raised hands at different depths, so they slide against each other
+  // as the view tilts. Each row repeats the strip mirrored, from a different offset.
+  // Motion is kept slight: a slow sway, stronger toward the fingertips.
+  const crowdTex = new TextureLoader().load(new URL('splat/crowd.webp', document.baseURI).href);
+  crowdTex.wrapS = MirroredRepeatWrapping;
+  crowdTex.colorSpace = NoColorSpace;
+  crowdTex.anisotropy = 4;
+  const STRIP = 1280 / 238;                       // the image's width / height
+  // [z, top of the hands (y), height, offset, shade]
+  for (const [z, top, h, off, shade] of [[0.4, -0.38, 0.6, 0.37, 0.55], [0.85, -0.36, 0.68, 0.11, 0.75], [1.3, -0.33, 0.78, 0.63, 1.0]]) {
+    const w = 9;
+    const row = add(new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
+      uniforms: { ...u, uTex: { value: crowdTex }, uRepeat: { value: w / (h * STRIP) }, uOff: { value: off }, uShade: { value: shade } },
+      transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: noise + /* glsl */ `
+        uniform sampler2D uTex;
+        uniform float uTime, uShimmer, uRepeat, uOff, uShade;
+        uniform vec3 uFog;
+        varying vec2 vUv;
+        void main() {
+          float tm = uTime * uShimmer;
+          vec2 uv = vec2(vUv.x * uRepeat + uOff, vUv.y);
+          // slow sway: hands lean a little, in broad waves that drift along the row
+          float wave = fbm1(uv.x * 3.0 + tm * 0.12 + uOff * 10.0) - 0.5;
+          uv.x += wave * 0.012 * vUv.y * vUv.y;
+          uv.y -= (fbm1(uv.x * 2.0 - tm * 0.08 + 3.0) - 0.5) * 0.02 * vUv.y;
+          vec4 t = texture2D(uTex, uv);
+          float a = t.a * smoothstep(1.0, 0.9, vUv.y);                       // fade the strip's top edge
+          vec3 c = t.rgb * uShade * vec3(0.82, 0.8, 0.9);                     // moonlit grey
+          c = mix(c, uFog * 1.4, (1.0 - uShade) * 0.6);                      // back rows sink into the haze
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    })), 30);
+    row.position.set(0, top - h / 2, z);
   }
-  orcs.sort((a, b) => a[1] - b[1]); // far first
-  const W = 1.3, H = 1.35;
-  const og = new InstancedBufferGeometry();
-  og.index = new PlaneGeometry(W, H).index;
-  const quad = new PlaneGeometry(W, H);
-  quad.translate(0, H / 2, 0);
-  og.setAttribute('position', quad.getAttribute('position'));
-  og.setAttribute('uv', quad.getAttribute('uv'));
-  og.index = quad.index;
-  const opos = new Float32Array(orcs.length * 3), oseed = new Float32Array(orcs.length * 4);
-  orcs.forEach(([x, z], i) => {
-    const seed = [rnd(), rnd(), rnd(), rnd()];
-    const scale = 0.4 + 0.12 * seed[1];
-    // heads just over the stage edge, a little below the performers' feet on screen
-    const headTop = -(0.235 + 0.03 * rnd()) * (3 - z);
-    opos.set([x, headTop - 0.84 * scale, z], i * 3);
-    oseed.set(seed, i * 4);
-  });
-  og.setAttribute('aPos', new InstancedBufferAttribute(opos, 3));
-  og.setAttribute('aSeed', new InstancedBufferAttribute(oseed, 4));
-  og.instanceCount = orcs.length;
-  // Beat: one shared clock (90 bpm), each orc a touch early or late. hit() is the
-  // keyframe curve: a fast attack on the beat, then an easy fall back.
-  const beat = /* glsl */ `
-    float beatPhase(float tm, vec4 seed) { return fract(tm * 1.5 + seed.x * 0.12); }
-    float hit(float ph) {
-      return ph < 0.16 ? 1.0 - pow(1.0 - ph / 0.16, 3.0) : 1.0 - smoothstep(0.16, 1.0, ph);
-    }
-  `;
-  add(new Mesh(og, new ShaderMaterial({
-    uniforms: u, transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
-    vertexShader: beat + /* glsl */ `
-      uniform float uTime, uShimmer;
-      attribute vec3 aPos;
-      attribute vec4 aSeed;
-      varying vec2 vP;
-      varying vec4 vSeed;
-      varying float vZ;
-      void main() {
-        float tm = uTime * uShimmer;
-        float h = hit(beatPhase(tm, aSeed));
-        float style = floor(aSeed.w * 5.0);
-        float s = 0.4 + 0.12 * aSeed.y;
-        vP = position.xy;
-        vSeed = aSeed;
-        vZ = aPos.z;
-        vec3 p = aPos + vec3(position.xy * s, 0.0);
-        p.y += (1.0 - h) * 0.018 * s * (style == 2.0 ? 2.2 : 1.0);     // bob: dip on the beat
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: noise + beat + /* glsl */ `
-      uniform float uTime, uShimmer;
-      uniform vec3 uFog;
-      varying vec2 vP;
-      varying vec4 vSeed;
-      varying float vZ;
-
-      const vec3 INK = vec3(0.03, 0.025, 0.04);
-      float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h) - r;
-      }
-      float sdEllipse(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }
-      float sdTri(vec2 p, vec2 a, vec2 b, vec2 c) {
-        vec2 e0 = b - a, e1 = c - b, e2 = a - c, v0 = p - a, v1 = p - b, v2 = p - c;
-        vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
-        vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
-        vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
-        float s = sign(e0.x * e2.y - e0.y * e2.x);
-        vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
-                         vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
-                         vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
-        return -sqrt(d.x) * sign(d.y);
-      }
-      float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
-
-      // Painter: each part is filled in a flat grey, lit along the edges that face up and
-      // out (moon and stage are beyond them), hatched where it turns away, then inked.
-      vec3 gCol;
-      float gA;
-      void paint(float d, vec3 base, vec2 p) {
-        float aa = fwidth(d) * 1.1;
-        float inside = smoothstep(aa, -aa, d);
-        float line = smoothstep(aa, -aa, abs(d) - 0.007);
-        vec2 g = vec2(dFdx(d), dFdy(d));
-        vec2 n = g / (length(g) + 1e-6);
-        float rim = smoothstep(-0.024, -0.004, d) * clamp(0.35 + n.y * 0.8, 0.0, 1.0);
-        vec3 c = base * 0.3;
-        c = mix(c, base * 1.15 + vec3(0.12, 0.1, 0.2), rim * 0.9);
-        float wob = vnoise(p * 18.0) * 0.5;
-        float h1 = smoothstep(0.3, 0.44, abs(fract((p.x * 0.7 - p.y) * 24.0 + wob) - 0.5));
-        float h2 = smoothstep(0.34, 0.46, abs(fract((p.x * 0.9 + p.y) * 20.0 + wob) - 0.5));
-        float shadow = (1.0 - rim) * (0.5 + 0.5 * smoothstep(0.75, 0.15, p.y));
-        c = mix(c, INK, h1 * shadow * 0.65);
-        c = mix(c, INK, h2 * shadow * smoothstep(0.5, 0.1, p.y) * 0.55);
-        gCol = mix(gCol, c, inside);
-        gCol = mix(gCol, INK, line);
-        gA = max(gA, max(inside, line));
-      }
-
-      // Keyframes for one arm, as (shoulder angle from +x, elbow bend), right-arm space.
-      const vec2 K_DOWN = vec2(-1.35, -0.2);
-      const vec2 K_MID  = vec2(0.5, 1.7);
-      const vec2 K_UP   = vec2(1.25, 0.25);
-      const vec2 K_HIGH = vec2(1.45, 0.05);
-      const vec2 K_CLAP = vec2(1.1, 0.95);
-
-      void arm(vec2 p, vec2 S, vec2 k, bool open, vec3 skin, vec3 leather, out vec2 hand, out float fdir) {
-        vec2 E = S + 0.24 * vec2(cos(k.x), sin(k.x));
-        fdir = k.x + k.y;
-        vec2 fd = vec2(cos(fdir), sin(fdir));
-        hand = E + 0.21 * fd;
-        // upper arm with a bulging bicep
-        paint(smin(sdCapsule(p, S, E, 0.052), sdCapsule(p, mix(S, E, 0.3), mix(S, E, 0.65), 0.07), 0.04), skin, p);
-        // forearm, thicker toward the elbow, wrapped in a bracer
-        paint(smin(sdCapsule(p, E, hand, 0.042), sdCapsule(p, E, mix(E, hand, 0.45), 0.056), 0.03), skin, p);
-        paint(sdCapsule(p, mix(E, hand, 0.4), mix(E, hand, 0.82), 0.052), leather, p);
-        vec2 side = vec2(-fd.y, fd.x);
-        if (open) {
-          // an open hand: palm, four spread fingers and a thumb
-          vec2 pc = hand + fd * 0.02;
-          float hd = sdEllipse(p, pc, vec2(0.048, 0.048));
-          for (int i = 0; i < 4; i++) {
-            float sp = (float(i) - 1.5) * 0.32;
-            vec2 fdi = fd * cos(sp) + side * sin(sp);
-            hd = smin(hd, sdCapsule(p, pc + fdi * 0.03, pc + fdi * (0.1 - 0.012 * abs(float(i) - 1.5)), 0.013), 0.01);
-          }
-          vec2 th = normalize(fd * 0.3 + side);
-          hd = smin(hd, sdCapsule(p, pc, pc + th * 0.07, 0.015), 0.01);
-          paint(hd, skin, p);
-        } else {
-          // a fist with a row of knuckles on top
-          float fist = sdEllipse(p, hand + fd * 0.015, vec2(0.056, 0.056));
-          for (int i = 0; i < 3; i++) fist = smin(fist, length(p - (hand + fd * 0.05 + side * (float(i) - 1.0) * 0.03)) - 0.018, 0.012);
-          paint(fist, skin, p);
-        }
-      }
-
-      void main() {
-        float tm = uTime * uShimmer;
-        float ph = beatPhase(tm, vSeed);
-        float h = hit(ph);
-        float style = floor(vSeed.w * 5.0);   // 0 pump, 1 sway, 2 headbang, 3 torch, 4 clap
-        float bulk = 0.9 + 0.25 * vSeed.z;
-        vec2 p = vec2(vP.x / bulk, vP.y);
-
-        // ARBORETUM greys, each orc a shade apart; skin just off grey-green.
-        float tone = 0.85 + 0.3 * fract(vSeed.y * 13.7);
-        vec3 SKIN = vec3(0.4, 0.44, 0.38) * tone;
-        vec3 LEATHER = vec3(0.27, 0.25, 0.25) * tone;
-        vec3 METAL = vec3(0.62, 0.6, 0.62);
-        vec3 HAIR = vec3(0.1, 0.09, 0.1);
-        gCol = vec3(0.0);
-        gA = 0.0;
-
-        // pose
-        float sway = sin(tm * 1.6 + vSeed.z * 6.0) * 0.28;
-        vec2 kR = K_DOWN, kL = K_DOWN + vec2(0.08 * sin(tm + vSeed.y * 9.0), 0.0);
-        if (style == 0.0) kR = mix(K_MID, K_UP, h);
-        else if (style == 1.0) { kR = K_HIGH - vec2(sway, 0.0); kL = K_HIGH + vec2(sway, 0.0); }
-        else if (style == 2.0) { kR = K_DOWN + vec2(0.25, 0.5) * h; kL = K_DOWN + vec2(0.25, 0.5) * h; }
-        else if (style == 3.0) { kR = K_UP + vec2(sin(tm * 0.8 + vSeed.x * 5.0) * 0.12, 0.0); kL = mix(K_MID, K_UP, h); }
-        else { kR = K_CLAP + vec2(0.0, -0.45 * (1.0 - h)); kL = kR; }
-        float nod = style == 2.0 ? h : 0.2 * h;
-        float headY = 0.7 - 0.03 * vSeed.w - 0.05 * nod;
-
-        // torso: a hunched back with heavy shoulders, a leather strap across it
-        float torso = length(max(abs(p - vec2(0.0, 0.3)) - vec2(0.2 - 0.05 * (0.5 - p.y), 0.28), 0.0)) - 0.09;
-        torso = smin(torso, sdEllipse(p, vec2(0.0, 0.54), vec2(0.24, 0.14)), 0.06);
-        torso = smin(torso, sdCapsule(p, vec2(-0.22, 0.6), vec2(0.22, 0.6), 0.085), 0.05);
-        paint(torso, SKIN, p);
-        paint(max(sdCapsule(p, vec2(-0.2, 0.66), vec2(0.16, 0.05), 0.03), torso), LEATHER, p);
-        // spine crease
-        gCol = mix(gCol, INK, smoothstep(0.006, 0.0, abs(p.x + 0.01 * sin(p.y * 20.0))) * step(0.2, p.y) * step(p.y, 0.5) * 0.6 * gA);
-
-        // head (back view): thick neck, broad skull, long ears
-        vec2 hc = vec2(0.0, headY);
-        paint(smin(sdCapsule(p, vec2(0.0, 0.58), hc, 0.1), sdEllipse(p, hc, vec2(0.1, 0.11)), 0.04), SKIN, p);
-        paint(sdTri(p, hc + vec2(-0.08, 0.02), hc + vec2(-0.22, 0.1), hc + vec2(-0.075, -0.045)), SKIN, p);
-        paint(sdTri(p, hc + vec2(0.08, 0.02), hc + vec2(0.22, 0.1), hc + vec2(0.075, -0.045)), SKIN, p);
-        float hv = vSeed.y;
-        if (hv < 0.33) {          // topknot
-          paint(sdEllipse(p, hc + vec2(0.0, 0.11), vec2(0.035, 0.04)), HAIR, p);
-          paint(sdCapsule(p, hc + vec2(0.0, 0.13), hc + vec2(0.03 + 0.02 * sin(tm * 3.0 + vSeed.x * 9.0), 0.02), 0.018), HAIR, p);
-        } else if (hv < 0.66) {   // mohawk
-          paint(max(sdEllipse(p, hc + vec2(0.0, 0.015), vec2(0.03, 0.125)), hc.y - 0.02 - p.y), HAIR, p);
-        } else {                  // iron cap with horns
-          paint(max(sdEllipse(p, hc, vec2(0.108, 0.118)), hc.y + 0.01 - p.y), METAL, p);
-          paint(sdTri(p, hc + vec2(-0.07, 0.07), hc + vec2(-0.17, 0.21), hc + vec2(-0.035, 0.1)), METAL * 0.9, p);
-          paint(sdTri(p, hc + vec2(0.07, 0.07), hc + vec2(0.17, 0.21), hc + vec2(0.035, 0.1)), METAL * 0.9, p);
-        }
-
-        // arms (left is mirrored), then pauldrons over the shoulders
-        vec2 handR, handL; float dirR, dirL;
-        bool open = style == 1.0 || style == 4.0;
-        arm(p, vec2(0.23, 0.6), kR, open, SKIN, LEATHER, handR, dirR);
-        vec2 pm = vec2(-p.x, p.y);
-        arm(pm, vec2(0.23, 0.6), kL, open, SKIN, LEATHER, handL, dirL);
-        // torch in the right hand (torch-wavers only)
-        vec3 emit = vec3(0.0);
-        float ea = 0.0;
-        if (style == 3.0) {
-          vec2 dir = vec2(cos(dirR), sin(dirR));
-          vec2 tip = handR + dir * 0.15;
-          paint(sdCapsule(p, handR - dir * 0.05, tip, 0.016), LEATHER * 0.7, p);
-          vec2 tp = tip * vec2(bulk, 1.0);
-          vec2 q = vP - tp - vec2(0.0, 0.07);
-          float fl = noise1(tm * 9.0 + vSeed.x * 50.0);
-          q.x += sin(q.y * 20.0 - tm * 12.0) * 0.012 * (q.y + 0.07) * 8.0;
-          float flame = smoothstep(0.0, -0.02, length(q * vec2(1.6, 0.8 - 0.3 * fl)) - 0.06);
-          emit = mix(vec3(1.0, 0.5, 0.15), vec3(1.0, 0.92, 0.7), smoothstep(0.03, 0.0, length(q + vec2(0.0, 0.03)))) * flame * 1.5;
-          float glow = exp(-length(vP - tp) * 9.0) * (0.55 + 0.25 * fl)
-                     * smoothstep(0.65, 0.4, abs(vP.x)) * smoothstep(1.35, 1.1, vP.y);
-          emit += vec3(1.0, 0.6, 0.25) * glow * 0.45;
-          ea = max(flame, glow * 0.45);
-        }
-
-        // further rows sink into the violet haze; fade out at the bottom of the quad
-        float far = clamp((1.31 - vZ) / 1.0, 0.0, 1.0);
-        vec3 col = mix(gCol, uFog * 1.6, far * 0.45);
-        float a = gA * smoothstep(-0.02, 0.18, vP.y);
-        gl_FragColor = vec4(col * a + emit, max(a, ea));
-      }`,
-  })), 30);
 
   return {
     dispose() {
@@ -743,7 +543,7 @@ export function buildWorld(scene, shared) {
   };
 }
 
-// Small seeded random, so the ruins are laid out the same on every visit.
+// Small seeded random, so the rocks are laid out the same on every visit.
 function mulberry(a) {
   return () => {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
