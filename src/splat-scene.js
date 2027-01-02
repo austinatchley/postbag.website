@@ -58,7 +58,18 @@ const common = /* glsl */ `
     float fall = 1.0 / (1.0 + dot(core, core) * 3.0);
     float flick = 0.9 + 0.1 * sin(uTime * 9.0 * uShimmer + p.y * 3.0) * sin(uTime * 5.3 * uShimmer);
     float warm = (0.35 + 0.65 * max(dot(n, normalize(core + vec3(0.0, 0.0, 0.4))), 0.0)) * fall * flick;
-    vec3 light = vec3(0.42, 0.4, 0.52)                             // ambient
+    // the two braziers at the back corners of the stage, warm and flickering
+    vec3 braziers = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+      float sx = float(i) * 2.0 - 1.0;
+      vec3 L = vec3(sx * 1.15, -0.02, -0.95) - p;
+      float bf = 1.0 / (1.0 + dot(L, L) * 2.2);
+      float fl = 0.85 + 0.15 * sin(uTime * uShimmer * (7.0 + sx) + sx) * sin(uTime * uShimmer * 11.3 + 2.0 * sx);
+      braziers += vec3(1.0, 0.52, 0.2) * (0.25 + 0.75 * max(dot(n, normalize(L)), 0.0)) * bf * fl;
+    }
+    vec3 rune = vec3(1.0, 0.72, 0.36) * 0.16 * (1.0 - smoothstep(-0.64, -0.15, p.y));   // the gold circle underfoot
+    vec3 light = vec3(0.36, 0.34, 0.46)                             // ambient
+               + braziers * 0.55 + rune
                + vec3(0.6, 0.62, 0.95) * moonlit * 0.5               // moon
                + vec3(1.0, 0.62, 0.3) * warm * 0.7;                  // gold light and braziers
     light *= mix(0.7, 1.0, smoothstep(-0.64, -0.1, p.y));            // a little darker toward the feet
@@ -75,6 +86,18 @@ const common = /* glsl */ `
     vec4 dm = texture2D(uDepth, uv);
     float d = mix(dm.r, dm.b, uBg);
     float person = dm.g * (1.0 - uBg);
+    // In the world, smooth the people's depth: the raw map is noisy, which made the bodies
+    // lumpy. Average with nearby samples that are also on a person (so edges stay put).
+    if (uWorld > 0.5 && person > 0.5) {
+      float sum = d, wsum = 1.0;
+      for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.785398;
+        vec4 q = texture2D(uDepth, uv + vec2(cos(ang), sin(ang)) * vec2(0.012, 0.008));
+        float w = step(0.5, q.g);
+        sum += q.r * w; wsum += w;
+      }
+      d = sum / wsum;
+    }
     vec3 col = uBg > 0.5 ? texture2D(uBgColor, uv).rgb : texture2D(uColor, uv).rgb;
 
     // Breathing at rest: the whole cloud expands and contracts together (~5.5 s a breath).
@@ -90,6 +113,15 @@ const common = /* glsl */ `
     float t = clamp(uProgress * 1.7 - aRand.z * 0.7, 0.0, 1.0);
     t = 1.0 - pow(1.0 - t, 3.0);
     p = mix(p + vec3((aRand.xy - 0.5) * 0.5, -1.5 - aRand.z), p, t);
+
+    // In the world, the people sway a little, pivoting at the feet, each at their own pace.
+    if (uWorld > 0.5) {
+      float h = max(p.y + 0.64, 0.0);
+      float side = step(0.0, p.x);
+      float tm = uTime * uShimmer;
+      p.x += person * sin(tm * 0.75 + side * 2.4) * 0.012 * h * h;
+      p.y += person * sin(tm * 1.5 + side * 1.3) * 0.0035 * h;
+    }
 
     // Gentle shimmer, mostly in the background.
     float s = uShimmer * mix(0.006, 0.0015, person);
@@ -112,7 +144,7 @@ const common = /* glsl */ `
     }
     // True colour, graded (and relit, in the world); or the photo's colours inverted.
     vec3 tc = grade(col);
-    if (uWorld > 0.5) tc = mix(tc, relight(tc, uv, p), person);
+    if (uWorld > 0.5) tc = mix(tc * vec3(0.55, 0.52, 0.66), relight(tc, uv, p), person);   // gear: just the dim night
     vec3 neg = mix(tc, 1.0 - col, uNegative);
     return Dot(p, neg * (1.0 + 0.06 * br), a, person, k, br, t);
   }
@@ -128,7 +160,7 @@ const vertexShader = common + /* glsl */ `
     gl_Position = projectionMatrix * mv;
 
     float cell = uCell.y * uPlane.y * s.k;
-    float size = cell * mix(4.2, 3.4, s.person) * (0.7 + 0.6 * aRand.y) * (1.0 + 0.1 * s.br);
+    float size = cell * mix(4.2, 3.1, s.person) * mix(0.7 + 0.6 * aRand.y, 0.9 + 0.2 * aRand.y, s.person) * (1.0 + 0.1 * s.br);
     gl_PointSize = size * uPxPerWorld / -mv.z;
     vColor = vec4(s.col, s.a);
     vPerson = s.person;
@@ -192,7 +224,7 @@ const fragmentShader = /* glsl */ `
     vec2 c = gl_PointCoord * 2.0 - 1.0;
     float r2 = dot(c, c);
     if (r2 > 1.0) discard;
-    float a = vColor.a * exp(-r2 * mix(3.0, 3.2, vPerson)) * mix(0.85, 1.0, vPerson);
+    float a = vColor.a * exp(-r2 * mix(3.0, 2.6, vPerson)) * mix(0.85, 1.0, vPerson);   // people: softer, rounder
     gl_FragColor = vec4(vColor.rgb * a, a);   // premultiplied
   }
 `;
@@ -331,7 +363,18 @@ export class SplatScene {
     }
 
     const [cols, rows] = grid(long);
-    this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
+    if (this.opts.world) {
+      // Only the people and their gear show in the world, so put dots only there, and twice
+      // as many along each edge: smoother bodies for about the same cost.
+      const [pc, pr] = grid(Math.round(long * 2));
+      const keep = (i, j) => {
+        const u = (i + 0.5) / pc, v = (j + 0.5) / pr;
+        return sample(u, v, 1) > 8 || (sample(u, v, 0) > 100 && v > 0.14 && v < 0.83);
+      };
+      this.addLayer(pc, pr, keep, (u, v) => sample(u, v, 0), 0, shared);
+    } else {
+      this.addLayer(cols, rows, () => true, (u, v) => sample(u, v, 0), 0, shared);
+    }
     this.addLines(cols, rows, Math.round(long * 2.2), (u, v) => sample(u, v, 1) > 128, shared);
     this.addCore(shared);
     if (this.opts.world) {
