@@ -27,6 +27,17 @@ const common = /* glsl */ `
   uniform float uProgress;    // 0..1 intro
   uniform float uShimmer;
   uniform float uBreath;      // 0..1: how much the resting 'breath' shows
+  uniform float uNegative;    // 0: true colour, graded to the scene; 1: the photo in negative
+
+  // The stage photo is dim and warm; grade it to sit in the moonlit violet world:
+  // lift the shadows and mids, cool the darks toward lavender, keep a little warmth in the lights.
+  vec3 grade(vec3 c) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(l), c, 0.85);
+    c = pow(c, vec3(0.68)) * 1.25;
+    vec3 tint = mix(vec3(0.72, 0.64, 1.0), vec3(1.04, 0.97, 0.9), smoothstep(0.15, 0.75, l));
+    return clamp(c * tint + vec3(0.035, 0.025, 0.06), 0.0, 1.0);
+  }
   uniform float uWorld;       // 1: only the people and their gear, standing in the world
 
   attribute vec2 aUv;
@@ -74,8 +85,8 @@ const common = /* glsl */ `
       float gear = smoothstep(0.40, 0.47, d) * smoothstep(0.15, 0.17, uv.y) * (1.0 - smoothstep(0.78, 0.82, uv.y));
       a = max(person, gear) * t;
     }
-    // Shown in negative: the photo's colours inverted inside the cloud.
-    vec3 neg = 1.0 - col;
+    // True colour, graded; or the photo's colours inverted.
+    vec3 neg = mix(grade(col), 1.0 - col, uNegative);
     return Dot(p, neg * (1.0 + 0.06 * br), a, person, k, br, t);
   }
 `;
@@ -256,6 +267,7 @@ export class SplatScene {
       uProgress: { value: this.opts.reducedMotion ? 1 : 0 },
       uShimmer: { value: this.opts.reducedMotion ? 0 : 1 },
       uBreath: { value: 0 },
+      uNegative: { value: 0 },
       uLines: { value: 0.32 },
       uYaw: { value: 0 },
       uWorld: { value: this.opts.world ? 1 : 0 },
@@ -383,7 +395,7 @@ export class SplatScene {
     });
     const lines = new LineSegments(geo, material);
     lines.frustumCulled = false;
-    lines.renderOrder = 2; // over the dots
+    lines.renderOrder = 0.4; // behind the people's dots (1), so their bodies cover the lines
     this.scene.add(lines);
     this.layers.push(lines);
   }
@@ -441,6 +453,12 @@ export class SplatScene {
 
   // Where the photo sits inside the canvas, in CSS pixels: {x, y, w, h}. The canvas
   // can be larger than the photo (a bleed for the frayed edge, or a whole world).
+  // True colour (the default) or negative; the dots fade between the two.
+  setNegative(on) {
+    this.negative = on ? 1 : 0;
+    if (this.opts.reducedMotion) this.uniforms.uNegative.value = this.negative;
+  }
+
   setFrame(f) {
     this.frameRect = f;
     this.resize();
@@ -473,6 +491,7 @@ export class SplatScene {
     const u = this.uniforms;
     u.uTime.value = t;
     if (u.uProgress.value < 1) u.uProgress.value = Math.min(1, t / 2.2);
+    if (this.negative !== undefined) u.uNegative.value += (this.negative - u.uNegative.value) * 0.08;
 
     const range = MathUtils.degToRad(this.opts.range);
     // Follow the pointer; when it leaves, hold the last angle (the dots breathe at rest).

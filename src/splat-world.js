@@ -18,7 +18,7 @@
 // The arcade and the crowd are cut from the album covers (public/splat/*.webp);
 // the rest is procedural.
 import {
-  Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry,
+  Mesh, Points, SphereGeometry, PlaneGeometry, BoxGeometry, CylinderGeometry, CircleGeometry,
   BufferGeometry, BufferAttribute, ShaderMaterial, TextureLoader, MirroredRepeatWrapping, NoColorSpace, BackSide, DoubleSide, AdditiveBlending, Vector3,
 } from 'three';
 
@@ -390,13 +390,14 @@ export function buildWorld(scene, shared) {
       }`,
   })), -6);
 
-  // ---------- the ARBORETUM arcade: a curved wall of the cover's arches wrapping around the
-  // stage. The middle bay is the cover's window (tracery, flower panels, organ pipes, opaque,
-  // moonlit silver, the pipes breathing faintly); the bays around it repeat the cover's plain
-  // arches as a see-through lattice, so the moon and sky show between their lines.
+  // ---------- the ARBORETUM arcade: a curved wall of the cover's arches enclosing the back of
+  // the stage, with a stone floor at stage height running back to it. The middle bay is the
+  // cover's window (tracery, flower panels, organ pipes, moonlit silver, the pipes breathing
+  // faintly); the bays around it repeat the cover's plain arches in dark stone, the moon
+  // glowing faintly through them.
   // Bay textures, in cover pixels: arch.webp is one bay with its pillars (175 x 360),
   // window.webp the window alone (152 x 360), 6 px lower.
-  const BAYS = 7, BAY_W = 1.094, AH = 2.28, AR = 2.5;
+  const BAYS = 11, AH = 1.7, BAY_W = AH * 175 / 360, AR = 2.5, AZ = -0.35; // low enough that the moon rises above
   const arcLen = BAYS * BAY_W / AR;
   const arcade = add(new Mesh(new CylinderGeometry(AR, AR, AH, 64, 1, true, Math.PI - arcLen / 2, arcLen), new ShaderMaterial({
     uniforms: { ...u, uArch: { value: loadTex('arch.webp') }, uWindow: { value: loadTex('window.webp') } },
@@ -424,8 +425,8 @@ export function buildWorld(scene, shared) {
         vec4 t = texture2D(uArch, vec2(x, vUv.y));
         float lum = dot(t.rgb, vec3(0.333));
         vec3 shade = vec3(0.62, 0.58, 0.8);
-        float a = t.a * (0.22 + 0.78 * smoothstep(0.1, 0.3, lum));  // lattice: lines solid, gaps thin
-        vec3 c = t.rgb * shade * 1.6;
+        float a = t.a * (0.86 + 0.14 * smoothstep(0.1, 0.3, lum));  // stone, the sky faint through it
+        vec3 c = t.rgb * shade * 1.6 + vec3(0.02, 0.018, 0.03);
         float px = x * 175.0;
         if (bay == mid && px > 11.5 && px < 163.5) {
           vec2 wuv = vec2((px - 11.5) / 152.0, vUv.y + 6.0 / 360.0);
@@ -438,7 +439,25 @@ export function buildWorld(scene, shared) {
         gl_FragColor = vec4(c * a, a);
       }`,
   })), -9.5);
-  arcade.position.set(0, GROUND - 0.15 + AH / 2, -0.35);
+  arcade.position.set(0, GROUND - 0.15 + AH / 2, AZ);
+
+  // the floor inside the arcade: worn flagstones like the stage top, just below it
+  const floorGeo = new CircleGeometry(AR, 48, Math.PI / 2 - arcLen / 2, arcLen);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floor = add(new Mesh(floorGeo, new ShaderMaterial({
+    uniforms: u,
+    vertexShader: worldVertex,
+    fragmentShader: noise + fog + /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        float g = fbm(vWorld.xz * 5.0);
+        vec2 cell = abs(fract(vWorld.xz * vec2(2.2, 2.6) + vec2(floor(vWorld.z * 2.6) * 0.5, 0.0)) - 0.5);
+        float seam = smoothstep(0.47, 0.5, max(cell.x, cell.y));
+        vec3 c = vec3(0.04, 0.038, 0.05) * (0.6 + 0.7 * g) - 0.018 * seam;
+        gl_FragColor = vec4(fogged(c, length(vWorld - cameraPosition), 0.05), 1.0);
+      }`,
+  })), -5.5);
+  floor.position.set(0, GROUND - 0.004, AZ);
 
   // ---------- the stage: a raised stone dais under the duo
   const SW = 2.9, SD = 1.7, SH = GROUND - LAND + 0.02, SZ = -0.4;

@@ -44,9 +44,9 @@ a raised stone stage with a glowing rune circle and two fire braziers,
 and a crowd in front of the stage: the raised hands cut from the ARBORETUM cover
 (`public/splat/crowd.webp`, with the logo and advisory sticker patched out), in three rows that
 shift with the tilt and sway slowly.
-Around the stage curves an arcade of the ARBORETUM arches: the cover's window (tracery, flower
+Enclosing the back of the stage, on a stone floor, curves an arcade of the ARBORETUM arches: the cover's window (tracery, flower
 panels, organ pipes; `public/splat/window.webp`) in the middle, its plain arches
-(`public/splat/arch.webp`) repeating around it as a see-through lattice.
+(`public/splat/arch.webp`) repeating around it in dark stone.
 The whole scene is then shown through a "looking portal" pass (`src/splat-portal.js`): a slow
 ripple that grows toward the edges, colour fringing, print grain, paper fibre and hatching, and an
 oval opening with a wobbling, faintly glowing rim. It lives in `src/splat-world.js`
