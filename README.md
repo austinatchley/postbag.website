@@ -7,11 +7,13 @@ Two pages, both plain HTML between the `EDIT BELOW` comment and the footer:
 - `index.html`, the home page: hero, the current release (the "New single" link under the tagline),
   About, Listen, See (live session and upcoming shows) and Contact. The upcoming-shows block stays hidden
   until you add a row to its list.
-- `press.html`, the press kit: bios in three lengths, members, photos, selected past shows, reach figures,
-  the technical rider and contacts. Member bios and contacts appear on both pages: keep them in step.
+- `press.html`, the press kit: bios in three lengths, members, photos, selected past shows, reach figures
+  and contacts. Member bios and contacts appear on both pages: keep them in step.
+- `rider.html`, the technical rider (stage plot, inputs, notes). It is not linked from anywhere and asks
+  search engines not to index it: send the address to venues directly. Anyone with the address can open it.
 
 Shared styles live in `src/site.css` (colours are the CSS variables at the top). The press page's
-tabs, copy, rider printing and photo zip live in `src/press.js`.
+tabs, copy and photo zip live in `src/press.js`.
 The hero photo is the `<splat-portrait>` element in `index.html`.
 
 ## Deploying
